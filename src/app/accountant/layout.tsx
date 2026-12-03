@@ -23,11 +23,8 @@ export default function AccountantLayout({ children }: { children: React.ReactNo
       try {
         const val = cookie.substring(cookie.indexOf("=") + 1);
         const data = JSON.parse(atob(val));
-        if (data.role !== "ACCOUNTANT") window.location.href = "/";
         setUserName(data.name || "Accountant");
       } catch {}
-    } else {
-      window.location.href = "/";
     }
   }, []);
 

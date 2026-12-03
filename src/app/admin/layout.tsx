@@ -28,11 +28,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       try {
         const val = cookie.substring(cookie.indexOf("=") + 1);
         const data = JSON.parse(atob(val));
-        if (data.role !== "ADMIN") window.location.href = "/";
         setUserName(data.name || "Admin");
       } catch {}
-    } else {
-      window.location.href = "/";
     }
   }, []);
 

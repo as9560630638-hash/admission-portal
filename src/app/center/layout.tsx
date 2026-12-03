@@ -25,11 +25,8 @@ export default function CenterLayout({ children }: { children: React.ReactNode }
       try {
         const val = cookie.substring(cookie.indexOf("=") + 1);
         const data = JSON.parse(atob(val));
-        if (data.role !== "CENTER") window.location.href = "/";
         setUserName(data.name || "Centre");
       } catch {}
-    } else {
-      window.location.href = "/";
     }
   }, []);
 

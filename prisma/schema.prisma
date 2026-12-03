@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Role: ADMIN | MANAGER | ACCOUNTANT | CENTER
+// AdmissionStatus: PENDING | APPROVED | REJECTED
+// DocsStatus: PENDING | VERIFIED | INCOMPLETE
+// DocItemStatus: PENDING | VERIFIED | MISSING
+// IssueStatus: OPEN | IN_PROGRESS | RESOLVED
+// WalletTxType: RECHARGE | DEDUCTION
+// CenterStatus: ACTIVE | SUSPENDED | PENDING
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   // ADMIN | MANAGER | ACCOUNTANT | CENTER
+  centerId     String?
+  center       ComputerCenter? @relation(fields: [centerId], references: [id])
+  createdAt    DateTime @default(now())
+
+  admissions   StudentAdmission[] @relation("CreatedAdmissions")
+  feeRecorded  FeeTransaction[]   @relation("RecordedFees")
+  activityLogs ActivityLog[]
+}
+
+model University {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  location  String
+  city      String
+  state     String
+  phone     String?
+  email     String?
+  website   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  courses    Course[]
+  admissions StudentAdmission[]
+}
+
+model College {
+  id           String   @id @default(cuid())
+  name         String
+  code         String   @unique
+  universityId String?
+  location     String
+  city         String
+  state        String
+  phone        String?
+  email        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  courses    Course[]
+  admissions StudentAdmission[]
+}
+
+model Board {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  location  String
+  state     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  courses    Course[]
+  admissions StudentAdmission[]
+}
+
+model ComputerCenter {
+  id            String   @id @default(cuid())
+  name          String
+  code          String   @unique
+  address       String
+  city          String
+  state         String
+  phone         String
+  email         String
+  contactPerson String?
+  walletBalance Float    @default(0)
+  status        String   @default("ACTIVE") // ACTIVE | SUSPENDED | PENDING
+  createdAt     DateTime @default(now())
+
+  users           User[]
+  courses         Course[]
+  admissions      StudentAdmission[]
+  walletTxns      WalletTransaction[]
+  issues          IssueTicket[]
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  name         String
+  category     String
+  duration     String
+  baseFee      Float
+  centerId     String?
+  collegeId    String?
+  universityId String?
+  boardId      String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  center     ComputerCenter?  @relation(fields: [centerId], references: [id])
+  college    College?         @relation(fields: [collegeId], references: [id])
+  university University?      @relation(fields: [universityId], references: [id])
+  board      Board?           @relation(fields: [boardId], references: [id])
+  admissions StudentAdmission[]
+}
+
+model StudentAdmission {
+  id              String   @id @default(cuid())
+  applicationNo   String   @unique
+  studentName     String
+  phone           String
+  email           String?
+  guardianName    String
+  guardianPhone   String?
+  address         String
+  city            String
+  state           String
+  centerId        String?
+  collegeId       String?
+  universityId    String?
+  boardId         String?
+  courseId        String
+  status          String   @default("PENDING")  // PENDING | APPROVED | REJECTED
+  docsStatus      String   @default("PENDING")  // PENDING | VERIFIED | INCOMPLETE
+  totalFee        Float
+  paidFee         Float    @default(0)
+  currentSemester Int      @default(1)
+  remarks         String?
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  center     ComputerCenter? @relation(fields: [centerId], references: [id])
+  college    College?        @relation(fields: [collegeId], references: [id])
+  university University?     @relation(fields: [universityId], references: [id])
+  board      Board?          @relation(fields: [boardId], references: [id])
+  course     Course          @relation(fields: [courseId], references: [id])
+  createdBy  User            @relation("CreatedAdmissions", fields: [createdById], references: [id])
+
+  documents        DocumentItem[]
+  feeTransactions  FeeTransaction[]
+}
+
+model DocumentItem {
+  id          String    @id @default(cuid())
+  admissionId String
+  docType     String
+  status      String    @default("PENDING") // PENDING | VERIFIED | MISSING
+  fileUrl     String?
+  note        String?
+  verifiedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  admission StudentAdmission @relation(fields: [admissionId], references: [id])
+}
+
+model FeeTransaction {
+  id           String   @id @default(cuid())
+  admissionId  String
+  amount       Float
+  paymentMode  String
+  referenceNo  String?
+  semester     Int
+  recordedById String
+  paidAt       DateTime @default(now())
+
+  admission  StudentAdmission @relation(fields: [admissionId], references: [id])
+  recordedBy User             @relation("RecordedFees", fields: [recordedById], references: [id])
+}
+
+model WalletTransaction {
+  id        String   @id @default(cuid())
+  centerId  String
+  amount    Float
+  type      String   // RECHARGE | DEDUCTION
+  note      String?
+  createdAt DateTime @default(now())
+
+  center ComputerCenter @relation(fields: [centerId], references: [id])
+}
+
+model IssueTicket {
+  id          String   @id @default(cuid())
+  ticketNo    String   @unique
+  centerId    String
+  title       String
+  description String
+  category    String
+  status      String   @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED
+  resolution  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  center ComputerCenter @relation(fields: [centerId], references: [id])
+}
+
+model SystemSetting {
+  id                        String  @id @default("singleton")
+  fluctuatingFeesEnabled    Boolean @default(false)
+  walletRechargeEnabled     Boolean @default(true)
+  multipleFeePlansEnabled   Boolean @default(false)
+  nextYearAutoUpdateEnabled Boolean @default(true)
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  role       String
+  action     String
+  entityType String
+  details    String?
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id])
+}

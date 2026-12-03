@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   GraduationCap, Shield, Zap, DollarSign, HeadphonesIcon,
   ChevronDown, User, Users, Calculator, Building2,
@@ -25,7 +24,6 @@ const ROLE_REDIRECT: Record<string, string> = {
 };
 
 export default function LandingPage() {
-  const router = useRouter();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [selectedRole, setSelectedRole] = useState<LoginRole>(null);
   const [email, setEmail] = useState("");
@@ -61,7 +59,7 @@ export default function LandingPage() {
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || "Login failed"); return; }
-      router.push(ROLE_REDIRECT[data.role] || "/");
+      window.location.href = ROLE_REDIRECT[data.role] || "/";
     } catch {
       setError("Network error. Please try again.");
     } finally {

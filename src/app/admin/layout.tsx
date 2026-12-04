@@ -5,7 +5,7 @@ import {
   LayoutDashboard, IndianRupee, GraduationCap, BookOpen, FileText,
   Wallet, Building2, BarChart2, Settings
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useAuthUser } from "@/lib/useAuthUser";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -20,18 +20,7 @@ const NAV_ITEMS = [
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const [userName, setUserName] = useState("Admin");
-
-  useEffect(() => {
-    const cookie = document.cookie.split(";").find(c => c.trim().startsWith("session="));
-    if (cookie) {
-      try {
-        const val = cookie.substring(cookie.indexOf("=") + 1);
-        const data = JSON.parse(atob(val));
-        setUserName(data.name || "Admin");
-      } catch {}
-    }
-  }, []);
+  const { userName } = useAuthUser("Admin", "ADMIN");
 
   return (
     <DashboardLayout

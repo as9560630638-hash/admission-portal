@@ -2,7 +2,7 @@
 
 import DashboardLayout from "@/components/DashboardLayout";
 import { LayoutDashboard, Users, FileText, IndianRupee, CalendarDays, CalendarCheck, BarChart2, Settings } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useAuthUser } from "@/lib/useAuthUser";
 
 const NAV_ITEMS = [
   { href: "/accountant", label: "Dashboard", icon: LayoutDashboard },
@@ -15,18 +15,7 @@ const NAV_ITEMS = [
 ];
 
 export default function AccountantLayout({ children }: { children: React.ReactNode }) {
-  const [userName, setUserName] = useState("Accountant");
-
-  useEffect(() => {
-    const cookie = document.cookie.split(";").find(c => c.trim().startsWith("session="));
-    if (cookie) {
-      try {
-        const val = cookie.substring(cookie.indexOf("=") + 1);
-        const data = JSON.parse(atob(val));
-        setUserName(data.name || "Accountant");
-      } catch {}
-    }
-  }, []);
+  const { userName } = useAuthUser("Accountant", "ACCOUNTANT");
 
   return (
     <DashboardLayout

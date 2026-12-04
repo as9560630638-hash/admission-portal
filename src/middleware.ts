@@ -1,21 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  getDashboardPath,
+  getSessionCookieOptions,
+  getSessionFromRequest,
+  LEGACY_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from "@/lib/auth";
 
-const BYPASS: Record<string, object> = {
-  "/admin":      { id: "bypass:ADMIN",      name: "Admin User",      email: "admin@portal.local",      role: "ADMIN" },
-  "/manager":    { id: "bypass:MANAGER",    name: "Manager User",    email: "manager@portal.local",    role: "MANAGER" },
-  "/accountant": { id: "bypass:ACCOUNTANT", name: "Accountant User", email: "accountant@portal.local", role: "ACCOUNTANT" },
-  "/center":     { id: "bypass:CENTER",     name: "Centre User",     email: "center@portal.local",     role: "CENTER", centerId: "bypass" },
-};
+const ROUTE_ROLE_MAP: Array<{ prefix: string; role: string }> = [
+  { prefix: "/admin", role: "ADMIN" },
+  { prefix: "/manager", role: "MANAGER" },
+  { prefix: "/accountant", role: "ACCOUNTANT" },
+  { prefix: "/center", role: "CENTER" },
+];
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const prefix = Object.keys(BYPASS).find(p => pathname === p || pathname.startsWith(p + "/"));
-  if (!prefix) return NextResponse.next();
+  const matched = ROUTE_ROLE_MAP.find(
+    (entry) => pathname === entry.prefix || pathname.startsWith(entry.prefix + "/")
+  );
 
-  const cookie = Buffer.from(JSON.stringify(BYPASS[prefix])).toString("base64");
-  const res = NextResponse.next();
-  res.cookies.set("session", cookie, { path: "/", maxAge: 60 * 60 * 24 * 7, sameSite: "lax" });
-  return res;
+  if (!matched) {
+    return NextResponse.next();
+  }
+
+  const user = await getSessionFromRequest(req);
+
+  if (!user) {
+    const loginUrl = new URL("/", req.url);
+    loginUrl.searchParams.set("login", "1");
+    loginUrl.searchParams.set("from", pathname);
+    const res = NextResponse.redirect(loginUrl);
+    res.cookies.set(SESSION_COOKIE_NAME, "", getSessionCookieOptions(0));
+    res.cookies.set(LEGACY_COOKIE_NAME, "", getSessionCookieOptions(0));
+    return res;
+  }
+
+  if (user.role.toUpperCase() !== matched.role) {
+    const ownDashboard = getDashboardPath(user.role);
+    return NextResponse.redirect(new URL(ownDashboard, req.url));
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {

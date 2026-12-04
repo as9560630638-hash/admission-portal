@@ -8,13 +8,28 @@ import Link from "next/link";
 
 export default function ManagerDashboard() {
   const [data, setData] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/manager/dashboard").then(r => {
-      if (!r.ok) { window.location.href = "/"; return; }
-      return r.json();
-    }).then(d => d && setData(d));
-  }, []);
+  const load = async () => {
+    setError(null);
+    try {
+      const r = await fetch("/api/manager/dashboard", { credentials: "include", cache: "no-store" });
+      if (r.status === 401) { window.location.replace("/?login=1"); return; }
+      if (!r.ok) { setError(`Failed to load dashboard (${r.status})`); return; }
+      setData(await r.json());
+    } catch {
+      setError("Network error while loading dashboard.");
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  if (error) return (
+    <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center space-y-3">
+      <p className="text-red-700 font-medium">{error}</p>
+      <button onClick={load} className="px-4 py-2 bg-teal-800 text-white rounded-lg text-sm font-medium hover:bg-teal-700">Retry</button>
+    </div>
+  );
 
   if (!data) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-teal-200 border-t-teal-700 rounded-full animate-spin" /></div>;
 

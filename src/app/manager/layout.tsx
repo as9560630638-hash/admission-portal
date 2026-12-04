@@ -2,7 +2,7 @@
 
 import DashboardLayout from "@/components/DashboardLayout";
 import { LayoutDashboard, PlusCircle, CheckSquare, FileSearch, List, BarChart2, Settings } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useAuthUser } from "@/lib/useAuthUser";
 
 const NAV_ITEMS = [
   { href: "/manager", label: "Dashboard", icon: LayoutDashboard },
@@ -15,18 +15,7 @@ const NAV_ITEMS = [
 ];
 
 export default function ManagerLayout({ children }: { children: React.ReactNode }) {
-  const [userName, setUserName] = useState("Manager");
-
-  useEffect(() => {
-    const cookie = document.cookie.split(";").find(c => c.trim().startsWith("session="));
-    if (cookie) {
-      try {
-        const val = cookie.substring(cookie.indexOf("=") + 1);
-        const data = JSON.parse(atob(val));
-        setUserName(data.name || "Manager");
-      } catch {}
-    }
-  }, []);
+  const { userName } = useAuthUser("Manager", "MANAGER");
 
   return (
     <DashboardLayout

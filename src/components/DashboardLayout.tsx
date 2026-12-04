@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Bell, ChevronDown, LogOut, Menu, X, GraduationCap, User
 } from "lucide-react";
@@ -33,7 +33,6 @@ export default function DashboardLayout({
   notifications = 0,
 }: Props) {
   const pathname = usePathname();
-  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [dateStr, setDateStr] = useState("");
@@ -43,8 +42,11 @@ export default function DashboardLayout({
   }, []);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/");
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    } finally {
+      window.location.replace("/");
+    }
   };
 
   const Sidebar = ({ mobile = false }: { mobile?: boolean }) => (

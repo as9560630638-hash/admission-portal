@@ -26,15 +26,25 @@ export default function AdminDashboard() {
   const [data, setData] = useState<any>(null);
   const [settings, setSettings] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    const res = await fetch("/api/admin/dashboard");
-    if (res.ok) {
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/dashboard", { credentials: "include", cache: "no-store" });
+      if (res.status === 401) {
+        window.location.replace("/?login=1");
+        return;
+      }
+      if (!res.ok) {
+        setError(`Failed to load dashboard (${res.status})`);
+        return;
+      }
       const d = await res.json();
       setData(d);
       setSettings(d.settings);
-    } else {
-      window.location.href = "/";
+    } catch {
+      setError("Network error while loading dashboard.");
     }
   };
 
@@ -44,11 +54,19 @@ export default function AdminDashboard() {
     setSaving(true);
     await fetch("/api/admin/settings", {
       method: "PUT",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(settings),
     });
     setSaving(false);
   };
+
+  if (error) return (
+    <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center space-y-3">
+      <p className="text-red-700 font-medium">{error}</p>
+      <button onClick={load} className="px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-medium hover:bg-blue-800">Retry</button>
+    </div>
+  );
 
   if (!data) return (
     <div className="flex items-center justify-center h-64">

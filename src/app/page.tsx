@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   GraduationCap, Shield, Zap, DollarSign, HeadphonesIcon,
   ChevronDown, User, Users, Calculator, Building2,
@@ -31,6 +31,32 @@ export default function LandingPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [redirectFrom, setRedirectFrom] = useState<string | null>(null);
+  const [activeSession, setActiveSession] = useState<{ name: string; role: string; redirectTo: string } | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("login") === "1") {
+      setShowLoginModal(true);
+    }
+    const from = params.get("from");
+    if (from && from.startsWith("/") && !from.startsWith("//")) {
+      setRedirectFrom(from);
+    }
+
+    fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.authenticated && data.user) {
+          setActiveSession({
+            name: data.user.name,
+            role: data.user.role,
+            redirectTo: data.redirectTo || ROLE_REDIRECT[data.user.role] || "/",
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const openLogin = (role?: LoginRole) => {
     setSelectedRole(role || null);
@@ -54,15 +80,22 @@ export default function LandingPage() {
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!res.ok) { setError(data.error || "Login failed"); return; }
-      window.location.href = ROLE_REDIRECT[data.role] || "/";
+      if (!res.ok) {
+        setError(data.error || "Login failed");
+        setLoading(false);
+        return;
+      }
+      const roleHome = data.redirectTo || ROLE_REDIRECT[data.role] || "/";
+      const target =
+        redirectFrom && redirectFrom.startsWith(roleHome) ? redirectFrom : roleHome;
+      window.location.assign(target);
     } catch {
       setError("Network error. Please try again.");
-    } finally {
       setLoading(false);
     }
   };
@@ -115,13 +148,22 @@ export default function LandingPage() {
             </div>
 
             <div className="flex items-center gap-3">
+              {activeSession && (
+                <a
+                  href={activeSession.redirectTo}
+                  className="hidden md:flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors"
+                >
+                  Dashboard ({activeSession.role})
+                </a>
+              )}
               <button
+                type="button"
                 onClick={() => openLogin()}
                 className="hidden md:flex items-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-800 transition-colors"
               >
-                <LogIn className="w-4 h-4" /> Login
+                <LogIn className="w-4 h-4" /> {activeSession ? "Switch Account" : "Login"}
               </button>
-              <button className="md:hidden p-2" onClick={() => setMobileMenu(!mobileMenu)}>
+              <button type="button" className="md:hidden p-2" onClick={() => setMobileMenu(!mobileMenu)}>
                 {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
@@ -254,6 +296,7 @@ export default function LandingPage() {
               {departments.map(({ role, label, icon: Icon, color }) => (
                 <button
                   key={role}
+                  type="button"
                   onClick={() => handleDemoLogin(role)}
                   className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-white text-sm font-medium bg-gradient-to-r ${color} ${selectedRole === role ? "ring-2 ring-offset-1 ring-blue-500" : ""} hover:opacity-90 transition-all`}
                 >

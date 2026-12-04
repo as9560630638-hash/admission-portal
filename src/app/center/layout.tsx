@@ -2,7 +2,7 @@
 
 import DashboardLayout from "@/components/DashboardLayout";
 import { LayoutDashboard, GraduationCap, Users, BookOpen, AlertCircle, IndianRupee, FileText, BarChart2, Settings } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useAuthUser } from "@/lib/useAuthUser";
 
 const NAV_ITEMS = [
   { href: "/center", label: "Dashboard", icon: LayoutDashboard },
@@ -17,18 +17,7 @@ const NAV_ITEMS = [
 ];
 
 export default function CenterLayout({ children }: { children: React.ReactNode }) {
-  const [userName, setUserName] = useState("Centre");
-
-  useEffect(() => {
-    const cookie = document.cookie.split(";").find(c => c.trim().startsWith("session="));
-    if (cookie) {
-      try {
-        const val = cookie.substring(cookie.indexOf("=") + 1);
-        const data = JSON.parse(atob(val));
-        setUserName(data.name || "Centre");
-      } catch {}
-    }
-  }, []);
+  const { userName } = useAuthUser("Centre", "CENTER");
 
   return (
     <DashboardLayout

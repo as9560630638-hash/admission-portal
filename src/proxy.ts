@@ -14,7 +14,7 @@ const ROUTE_ROLE_MAP: Array<{ prefix: string; role: string }> = [
   { prefix: "/center", role: "CENTER" },
 ];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const matched = ROUTE_ROLE_MAP.find(
     (entry) => pathname === entry.prefix || pathname.startsWith(entry.prefix + "/")

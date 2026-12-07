@@ -1,14 +1,8 @@
+import { getSession } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import {
-  createSessionToken,
-  getDashboardPath,
-  getSessionCookieOptions,
-  LEGACY_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
-  type SessionUser,
-} from "@/lib/auth";
+import { createSessionToken, getDashboardPath, getSessionCookieOptions, LEGACY_COOKIE_NAME, SESSION_COOKIE_NAME, type SessionUser,  } from "@/lib/auth";
 
 const DEMO_FALLBACK_USERS: Record<string, SessionUser & { password: string }> = {
   "admin@admissionportal.in": {

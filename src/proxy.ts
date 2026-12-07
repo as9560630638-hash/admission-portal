@@ -12,6 +12,7 @@ const ROUTE_ROLE_MAP: Array<{ prefix: string; role: string }> = [
   { prefix: "/manager", role: "MANAGER" },
   { prefix: "/accountant", role: "ACCOUNTANT" },
   { prefix: "/center", role: "CENTER" },
+  { prefix: "/coordinator", role: "COORDINATOR" },
 ];
 
 export async function proxy(req: NextRequest) {
@@ -45,5 +46,11 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/manager/:path*", "/accountant/:path*", "/center/:path*"],
+  matcher: [
+    "/admin/:path*",
+    "/manager/:path*",
+    "/accountant/:path*",
+    "/center/:path*",
+    "/coordinator/:path*",
+  ],
 };

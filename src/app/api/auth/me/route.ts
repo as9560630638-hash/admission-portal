@@ -1,5 +1,6 @@
+import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
-import { getDashboardPath, getSession } from "@/lib/auth";
+import { getDashboardPath } from "@/lib/auth";
 
 export async function GET() {
   const user = await getSession();

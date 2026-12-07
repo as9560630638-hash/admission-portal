@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
@@ -7,12 +7,20 @@ export async function GET(req: NextRequest) {
   if (!session || session.role !== "MANAGER") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const search = searchParams.get("search");
 
+  // Per-center scoping: derive centerId from session, never trust client
+  const managerUser = await prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } });
+  const managerCenter = await prisma.computerCenter.findFirst({ where: { managerId: session.id } });
+  const allowedCenterId = managerCenter?.id ?? managerUser?.centerId ?? null;
+
   const admissions = await prisma.studentAdmission.findMany({
     where: {
+      // If manager is scoped to a center, only show that center's admissions
+      ...(allowedCenterId ? { centerId: allowedCenterId } : {}),
       ...(status && status !== "ALL" ? { status } : {}),
       ...(search
         ? {
@@ -41,15 +49,65 @@ export async function POST(req: NextRequest) {
   if (!session || session.role !== "MANAGER") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const data = await req.json();
+
+  const body = await req.json();
+
+  // Build synced studentName from first+last if provided
+  const firstName = (body.firstName || "").trim();
+  const lastName = (body.lastName || "").trim();
+  const studentName = firstName && lastName ? `${firstName} ${lastName}` : (body.studentName || "").trim();
+
+  if (!studentName) {
+    return NextResponse.json({ error: "Student name is required" }, { status: 400 });
+  }
+  if (!body.phone) {
+    return NextResponse.json({ error: "Phone is required" }, { status: 400 });
+  }
+  if (!body.courseId) {
+    return NextResponse.json({ error: "Course is required" }, { status: 400 });
+  }
+
+  // Aadhar validation: 12-digit if provided
+  if (body.aadharNo && !/^\d{12}$/.test(body.aadharNo.replace(/\s/g, ""))) {
+    return NextResponse.json({ error: "Aadhar number must be 12 digits" }, { status: 400 });
+  }
+
+  // Per-center scoping: use manager's assigned center, not client-supplied centerId
+  const managerCenter = await prisma.computerCenter.findFirst({ where: { managerId: session.id } });
+  const managerUser = await prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } });
+  const resolvedCenterId = managerCenter?.id ?? managerUser?.centerId ?? body.centerId ?? null;
 
   const count = await prisma.studentAdmission.count();
-  const applicationNo = `AP${new Date().getFullYear()}${String(count + 1).padStart(3, "0")}`;
+  const applicationNo = `AP${new Date().getFullYear()}${String(count + 1).padStart(4, "0")}`;
 
   const admission = await prisma.studentAdmission.create({
     data: {
-      ...data,
       applicationNo,
+      studentName,
+      firstName,
+      lastName,
+      fatherName: body.fatherName || "",
+      motherName: body.motherName || "",
+      guardianName: body.guardianName || body.fatherName || "",
+      guardianPhone: body.guardianPhone || null,
+      phone: body.phone,
+      alternatePhone: body.alternatePhone || null,
+      email: body.email || null,
+      alternateEmail: body.alternateEmail || null,
+      aadharNo: body.aadharNo || null,
+      apaarId: body.apaarId || null,
+      debId: body.debId || null,
+      address: body.address || "",
+      city: body.city || "",
+      state: body.state || "",
+      centerId: resolvedCenterId,
+      collegeId: body.collegeId || null,
+      universityId: body.universityId || null,
+      boardId: body.boardId || null,
+      courseId: body.courseId,
+      timelineId: body.timelineId || null,
+      totalFee: body.totalFee || 0,
+      paidFee: 0,
       createdById: session.id,
     },
   });
@@ -65,11 +123,11 @@ export async function POST(req: NextRequest) {
       role: session.role,
       action: "ADMISSION_CREATED",
       entityType: "StudentAdmission",
-      details: `${applicationNo} - ${data.studentName} admitted`,
+      details: `${applicationNo} - ${studentName} admitted`,
     },
   });
 
-  return NextResponse.json(admission);
+  return NextResponse.json(admission, { status: 201 });
 }
 
 export async function PUT(req: NextRequest) {
@@ -77,19 +135,56 @@ export async function PUT(req: NextRequest) {
   if (!session || session.role !== "MANAGER") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { id, status, remarks } = await req.json();
-  const admission = await prisma.studentAdmission.update({
+
+  const body = await req.json();
+  const { id, status, remarks, rejectionReason } = body;
+
+  if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+
+  // Mandatory rejection reason
+  if (status === "REJECTED" && (!rejectionReason || !rejectionReason.trim())) {
+    return NextResponse.json(
+      { error: "A rejection reason (rejectionReason) is mandatory when rejecting an admission." },
+      { status: 400 }
+    );
+  }
+
+  // Scope guard: manager can only update admissions for their center
+  const admission = await prisma.studentAdmission.findUnique({ where: { id }, select: { centerId: true, applicationNo: true } });
+  if (!admission) return NextResponse.json({ error: "Admission not found" }, { status: 404 });
+
+  const managerCenter = await prisma.computerCenter.findFirst({ where: { managerId: session.id } });
+  const managerUser = await prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } });
+  const allowedCenterId = managerCenter?.id ?? managerUser?.centerId ?? null;
+
+  if (allowedCenterId && admission.centerId !== allowedCenterId) {
+    return NextResponse.json({ error: "Access denied to this admission" }, { status: 403 });
+  }
+
+  const updated = await prisma.studentAdmission.update({
     where: { id },
-    data: { status, remarks },
+    data: {
+      status,
+      remarks: remarks || null,
+      ...(status === "REJECTED"
+        ? {
+            rejectionReason: rejectionReason.trim(),
+            rejectedByRole: session.role,
+            rejectedAt: new Date(),
+          }
+        : {}),
+    },
   });
+
   await prisma.activityLog.create({
     data: {
       actorId: session.id,
       role: session.role,
       action: `ADMISSION_${status}`,
       entityType: "StudentAdmission",
-      details: `${admission.applicationNo} ${status.toLowerCase()}`,
+      details: `${admission.applicationNo} ${status.toLowerCase()}${status === "REJECTED" ? ` — ${rejectionReason.trim()}` : ""}`,
     },
   });
-  return NextResponse.json(admission);
+
+  return NextResponse.json(updated);
 }

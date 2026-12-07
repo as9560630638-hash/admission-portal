@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 
-export type UserRole = "ADMIN" | "MANAGER" | "ACCOUNTANT" | "CENTER";
+export type UserRole = "ADMIN" | "MANAGER" | "ACCOUNTANT" | "CENTER" | "COORDINATOR";
 
 export type SessionUser = {
   id: string;
@@ -25,6 +24,7 @@ export const ROLE_DASHBOARD: Record<string, string> = {
   MANAGER: "/manager",
   ACCOUNTANT: "/accountant",
   CENTER: "/center",
+  COORDINATOR: "/coordinator",
 };
 
 export function getDashboardPath(role?: string | null): string {
@@ -142,15 +142,56 @@ export async function verifySessionToken(token?: string | null): Promise<Session
   }
 }
 
-export async function getSession(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
-}
-
 export async function getSessionFromRequest(req: NextRequest): Promise<SessionUser | null> {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
+}
+
+// ─── Secondary PIN unlock token ──────────────────────────────────────────────
+export const PIN_UNLOCK_COOKIE = "ap_pin_unlock";
+export const PIN_UNLOCK_TTL = 60 * 30; // 30 minutes
+
+export async function createPinUnlockToken(adminId: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = JSON.stringify({ sub: adminId, iat: now, exp: now + PIN_UNLOCK_TTL, purpose: "fee_unlock" });
+  const headerB64 = toBase64Url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const payloadB64 = toBase64Url(encoder.encode(payload));
+  const signingInput = `${headerB64}.${payloadB64}`;
+  const key = await importHmacKey();
+  const sigBuffer = await globalThis.crypto.subtle.sign("HMAC", key, encoder.encode(signingInput));
+  return `${signingInput}.${toBase64Url(new Uint8Array(sigBuffer))}`;
+}
+
+export async function verifyPinUnlockToken(token?: string | null): Promise<boolean> {
+  if (!token) return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [h, p, s] = parts;
+  const sigBytes = fromBase64Url(s);
+  if (!sigBytes) return false;
+  try {
+    const key = await importHmacKey();
+    const valid = await globalThis.crypto.subtle.verify("HMAC", key, sigBytes as unknown as BufferSource, encoder.encode(`${h}.${p}`));
+    if (!valid) return false;
+    const payloadBytes = fromBase64Url(p);
+    if (!payloadBytes) return false;
+    const data = JSON.parse(decoder.decode(payloadBytes));
+    if (data.purpose !== "fee_unlock") return false;
+    if (data.exp < Math.floor(Date.now() / 1000)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getPinCookieOptions(maxAge = PIN_UNLOCK_TTL) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+    maxAge,
+  };
 }
 
 export function formatIndianCurrency(amount: number): string {

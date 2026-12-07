@@ -7,27 +7,36 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Role: ADMIN | MANAGER | ACCOUNTANT | CENTER
+// ─── Roles ────────────────────────────────────────────────────────────────────
+// ADMIN | MANAGER | ACCOUNTANT | CENTER | COORDINATOR
+// ─── Statuses ─────────────────────────────────────────────────────────────────
 // AdmissionStatus: PENDING | APPROVED | REJECTED
 // DocsStatus: PENDING | VERIFIED | INCOMPLETE
 // DocItemStatus: PENDING | VERIFIED | MISSING
 // IssueStatus: OPEN | IN_PROGRESS | RESOLVED
 // WalletTxType: RECHARGE | DEDUCTION
 // CenterStatus: ACTIVE | SUSPENDED | PENDING
+// BillingMode: YEAR_WISE | SEMESTER_WISE
+// DiscountScope: GLOBAL | CATEGORY | SUBCATEGORY | COURSE | TIMELINE
+// DiscountType: FLAT | PERCENTAGE
+// CommissionStatus: PENDING | PAID
 
 model User {
   id           String   @id @default(cuid())
   name         String
   email        String   @unique
   passwordHash String
-  role         String   // ADMIN | MANAGER | ACCOUNTANT | CENTER
+  role         String   // ADMIN | MANAGER | ACCOUNTANT | CENTER | COORDINATOR
   centerId     String?
-  center       ComputerCenter? @relation(fields: [centerId], references: [id])
+  center       ComputerCenter? @relation("CenterUsers", fields: [centerId], references: [id])
   createdAt    DateTime @default(now())
 
-  admissions   StudentAdmission[] @relation("CreatedAdmissions")
-  feeRecorded  FeeTransaction[]   @relation("RecordedFees")
-  activityLogs ActivityLog[]
+  admissions      StudentAdmission[] @relation("CreatedAdmissions")
+  feeRecorded     FeeTransaction[]   @relation("RecordedFees")
+  activityLogs    ActivityLog[]
+  managedCenters  ComputerCenter[]   @relation("CenterManager")
+  coordCenters    ComputerCenter[]   @relation("CenterCoordinator")
+  commissions     CoordinatorCommission[]
 }
 
 model University {
@@ -89,57 +98,169 @@ model ComputerCenter {
   contactPerson String?
   walletBalance Float    @default(0)
   status        String   @default("ACTIVE") // ACTIVE | SUSPENDED | PENDING
+  managerId     String?
+  coordinatorId String?
   createdAt     DateTime @default(now())
 
-  users           User[]
+  manager       User?   @relation("CenterManager", fields: [managerId], references: [id])
+  coordinator   User?   @relation("CenterCoordinator", fields: [coordinatorId], references: [id])
+
+  users           User[]              @relation("CenterUsers")
   courses         Course[]
   admissions      StudentAdmission[]
   walletTxns      WalletTransaction[]
   issues          IssueTicket[]
+  commissions     CoordinatorCommission[]
+}
+
+// ─── Course Category Tree ────────────────────────────────────────────────────
+
+model CourseCategory {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  subcategories CourseSubcategory[]
+  courses       Course[]
+  discounts     Discount[]
+}
+
+model CourseSubcategory {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  categoryId  String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  category  CourseCategory @relation(fields: [categoryId], references: [id])
+  courses   Course[]
+  discounts Discount[]
 }
 
 model Course {
-  id           String   @id @default(cuid())
-  name         String
-  category     String
-  duration     String
-  baseFee      Float
-  centerId     String?
-  collegeId    String?
-  universityId String?
-  boardId      String?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  id             String   @id @default(cuid())
+  name           String
+  category       String   // legacy flat field — kept for backward compat
+  categoryId     String?
+  subcategoryId  String?
+  duration       String
+  baseFee        Float
+  centerId       String?
+  collegeId      String?
+  universityId   String?
+  boardId        String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
 
+  courseCategory    CourseCategory?    @relation(fields: [categoryId], references: [id])
+  courseSubcategory CourseSubcategory? @relation(fields: [subcategoryId], references: [id])
   center     ComputerCenter?  @relation(fields: [centerId], references: [id])
   college    College?         @relation(fields: [collegeId], references: [id])
   university University?      @relation(fields: [universityId], references: [id])
   board      Board?           @relation(fields: [boardId], references: [id])
+
   admissions StudentAdmission[]
+  timelines  CourseTimeline[]
+  discounts  Discount[]
 }
+
+// Multiple timelines per course (3 Months / 6 Months / 1 Year / 2 Years) each with their own fee
+model CourseTimeline {
+  id          String   @id @default(cuid())
+  courseId    String
+  label       String   // e.g. "3 Months", "1 Year"
+  durationMonths Int
+  billingMode String   @default("YEAR_WISE") // YEAR_WISE | SEMESTER_WISE
+  totalFee    Float
+  semesterFee Float?   // fee per semester if SEMESTER_WISE
+  yearFee     Float?   // fee per year if YEAR_WISE
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  course    Course @relation(fields: [courseId], references: [id])
+  discounts Discount[]
+}
+
+// ─── Flexible Discount System ────────────────────────────────────────────────
+
+model Discount {
+  id              String   @id @default(cuid())
+  name            String
+  scope           String   // GLOBAL | CATEGORY | SUBCATEGORY | COURSE | TIMELINE
+  type            String   // FLAT | PERCENTAGE
+  value           Float    // ₹ amount or % value
+  categoryId      String?
+  subcategoryId   String?
+  courseId        String?
+  timelineId      String?
+  isActive        Boolean  @default(true)
+  validFrom       DateTime?
+  validUntil      DateTime?
+  createdAt       DateTime @default(now())
+
+  category    CourseCategory?    @relation(fields: [categoryId], references: [id])
+  subcategory CourseSubcategory? @relation(fields: [subcategoryId], references: [id])
+  course      Course?            @relation(fields: [courseId], references: [id])
+  timeline    CourseTimeline?    @relation(fields: [timelineId], references: [id])
+}
+
+// ─── Student Admission (expanded fields) ────────────────────────────────────
 
 model StudentAdmission {
   id              String   @id @default(cuid())
   applicationNo   String   @unique
+
+  // Split name fields (keep studentName synced as firstName + lastName)
   studentName     String
-  phone           String
-  email           String?
-  guardianName    String
+  firstName       String   @default("")
+  lastName        String   @default("")
+
+  // Parent info
+  fatherName      String   @default("")
+  motherName      String   @default("")
+  guardianName    String   @default("")
   guardianPhone   String?
+
+  // Contact
+  phone           String
+  alternatePhone  String?
+  email           String?
+  alternateEmail  String?
+
+  // Identity docs
+  aadharNo        String?  // 12-digit
+  apaarId         String?
+  debId           String?
+
+  // Location
   address         String
   city            String
   state           String
+
+  // Relations
   centerId        String?
   collegeId       String?
   universityId    String?
   boardId         String?
   courseId        String
-  status          String   @default("PENDING")  // PENDING | APPROVED | REJECTED
-  docsStatus      String   @default("PENDING")  // PENDING | VERIFIED | INCOMPLETE
+  timelineId      String?
+
+  // Status & workflow
+  status          String   @default("PENDING")     // PENDING | APPROVED | REJECTED
+  docsStatus      String   @default("PENDING")     // PENDING | VERIFIED | INCOMPLETE
+  rejectionReason String?  // mandatory when status=REJECTED
+  rejectedByRole  String?  // role of user who rejected
+  rejectedAt      DateTime?
+
+  // Finance
   totalFee        Float
   paidFee         Float    @default(0)
   currentSemester Int      @default(1)
   remarks         String?
+
   createdById     String
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -153,6 +274,7 @@ model StudentAdmission {
 
   documents        DocumentItem[]
   feeTransactions  FeeTransaction[]
+  commissions      CoordinatorCommission[]
 }
 
 model DocumentItem {
@@ -208,12 +330,34 @@ model IssueTicket {
   center ComputerCenter @relation(fields: [centerId], references: [id])
 }
 
+// ─── Coordinator Commission ──────────────────────────────────────────────────
+
+model CoordinatorCommission {
+  id           String   @id @default(cuid())
+  coordinatorId String
+  centerId     String
+  admissionId  String?
+  amount       Float
+  status       String   @default("PENDING") // PENDING | PAID
+  note         String?
+  createdAt    DateTime @default(now())
+  paidAt       DateTime?
+
+  coordinator User             @relation(fields: [coordinatorId], references: [id])
+  center      ComputerCenter   @relation(fields: [centerId], references: [id])
+  admission   StudentAdmission? @relation(fields: [admissionId], references: [id])
+}
+
+// ─── System Settings (with Admin secondary PIN) ──────────────────────────────
+
 model SystemSetting {
   id                        String  @id @default("singleton")
   fluctuatingFeesEnabled    Boolean @default(false)
   walletRechargeEnabled     Boolean @default(true)
   multipleFeePlansEnabled   Boolean @default(false)
   nextYearAutoUpdateEnabled Boolean @default(true)
+  // Admin secondary PIN for fee/transaction unlock (hashed via bcryptjs)
+  secondaryPinHash          String?
 }
 
 model ActivityLog {

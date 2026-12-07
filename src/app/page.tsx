@@ -7,13 +7,14 @@ import {
   BookOpen, Phone, Mail, Menu, X, LogIn
 } from "lucide-react";
 
-type LoginRole = "ADMIN" | "MANAGER" | "ACCOUNTANT" | "CENTER" | null;
+type LoginRole = "ADMIN" | "MANAGER" | "ACCOUNTANT" | "CENTER" | "COORDINATOR" | null;
 
 const DEMO_CREDS: Record<string, { email: string; password: string }> = {
   ADMIN: { email: "admin@admissionportal.in", password: "Admin@123" },
   MANAGER: { email: "manager@admissionportal.in", password: "Manager@123" },
   ACCOUNTANT: { email: "accountant@admissionportal.in", password: "Accountant@123" },
   CENTER: { email: "abc@computercentre.in", password: "Center@123" },
+  COORDINATOR: { email: "coord1@admissionportal.in", password: "Coord@123" },
 };
 
 const ROLE_REDIRECT: Record<string, string> = {
@@ -21,6 +22,7 @@ const ROLE_REDIRECT: Record<string, string> = {
   MANAGER: "/manager",
   ACCOUNTANT: "/accountant",
   CENTER: "/center",
+  COORDINATOR: "/coordinator",
 };
 
 export default function LandingPage() {
@@ -78,6 +80,7 @@ export default function LandingPage() {
     setLoading(true);
     setError("");
     try {
+      // Phase 1: validate credentials via fetch to show inline errors
       const res = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "include",
@@ -86,14 +89,27 @@ export default function LandingPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Login failed");
+        setError(data.error || "Invalid email or password");
         setLoading(false);
         return;
       }
-      const roleHome = data.redirectTo || ROLE_REDIRECT[data.role] || "/";
-      const target =
-        redirectFrom && redirectFrom.startsWith(roleHome) ? redirectFrom : roleHome;
-      window.location.assign(target);
+
+      // Phase 2: commit session via native form POST — atomically sets cookie + follows
+      // server-side 303 redirect. This is the only approach that works reliably on
+      // iOS Safari, where fetch Set-Cookie may not be committed before the next navigation.
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = "/api/auth/login-form";
+      form.style.display = "none";
+      const addHidden = (name: string, value: string) => {
+        const inp = document.createElement("input");
+        inp.type = "hidden"; inp.name = name; inp.value = value;
+        form.appendChild(inp);
+      };
+      addHidden("email", email);
+      addHidden("password", password);
+      document.body.appendChild(form);
+      form.submit();
     } catch {
       setError("Network error. Please try again.");
       setLoading(false);
@@ -105,6 +121,7 @@ export default function LandingPage() {
     { role: "MANAGER", label: "Manager", sub: "Handle Admissions", icon: Users, color: "from-teal-800 to-teal-600" },
     { role: "ACCOUNTANT", label: "Accountant", sub: "Track & Reconcile", icon: Calculator, color: "from-indigo-900 to-indigo-700" },
     { role: "CENTER", label: "Computer Centre", sub: "Serve Your Students", icon: Building2, color: "from-amber-900 to-amber-700" },
+    { role: "COORDINATOR", label: "Coordinator", sub: "Centre Onboarding", icon: GraduationCap, color: "from-purple-900 to-purple-700" },
   ];
 
   return (

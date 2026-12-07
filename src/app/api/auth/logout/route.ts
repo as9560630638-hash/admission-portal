@@ -1,3 +1,4 @@
+import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { getSessionCookieOptions, LEGACY_COOKIE_NAME, SESSION_COOKIE_NAME } from "@/lib/auth";
 

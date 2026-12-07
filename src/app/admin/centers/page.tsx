@@ -1,32 +1,71 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Building2, Eye } from "lucide-react";
+import { Plus, Pencil, Building2, User } from "lucide-react";
 import StatusBadge from "@/components/ui/StatusBadge";
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 }
 
-type Center = { id: string; name: string; code: string; address: string; city: string; state: string; phone: string; email: string; contactPerson?: string; walletBalance: number; status: string; _count?: { admissions: number; courses: number; issues: number } };
+type StaffUser = { id: string; name: string; email: string };
+type Center = {
+  id: string; name: string; code: string; address: string; city: string; state: string;
+  phone: string; email: string; contactPerson?: string; walletBalance: number; status: string;
+  managerId?: string | null; coordinatorId?: string | null;
+  manager?: StaffUser | null; coordinator?: StaffUser | null;
+  _count?: { admissions: number; courses: number; issues: number };
+};
+
+const INPUT = "w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500";
+const LABEL = "block text-xs font-medium text-gray-600 mb-1";
 
 export default function CentersPage() {
   const [centers, setCenters] = useState<Center[]>([]);
+  const [managers, setManagers] = useState<StaffUser[]>([]);
+  const [coordinators, setCoordinators] = useState<StaffUser[]>([]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Center | null>(null);
-  const [form, setForm] = useState({ name: "", code: "", address: "", city: "", state: "", phone: "", email: "", contactPerson: "", password: "" });
+  const [form, setForm] = useState({
+    name: "", code: "", address: "", city: "", state: "", phone: "", email: "",
+    contactPerson: "", password: "", managerId: "", coordinatorId: "",
+  });
   const [saving, setSaving] = useState(false);
 
-  const load = async () => { const r = await fetch("/api/admin/centers"); if (r.ok) setCenters(await r.json()); };
-  useEffect(() => { load(); }, []);
+  const load = async () => {
+    const r = await fetch("/api/admin/centers", { credentials: "include" });
+    if (r.ok) setCenters(await r.json());
+  };
 
-  const openAdd = () => { setEditing(null); setForm({ name: "", code: "", address: "", city: "", state: "", phone: "", email: "", contactPerson: "", password: "" }); setModal(true); };
-  const openEdit = (c: Center) => { setEditing(c); setForm({ name: c.name, code: c.code, address: c.address, city: c.city, state: c.state, phone: c.phone, email: c.email, contactPerson: c.contactPerson || "", password: "" }); setModal(true); };
+  const loadUsers = async () => {
+    const r = await fetch("/api/admin/users", { credentials: "include" });
+    if (r.ok) {
+      const users: (StaffUser & { role: string })[] = await r.json();
+      setManagers(users.filter(u => u.role === "MANAGER"));
+      setCoordinators(users.filter(u => u.role === "COORDINATOR"));
+    }
+  };
+
+  useEffect(() => { load(); loadUsers(); }, []);
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm({ name: "", code: "", address: "", city: "", state: "", phone: "", email: "", contactPerson: "", password: "", managerId: "", coordinatorId: "" });
+    setModal(true);
+  };
+
+  const openEdit = (c: Center) => {
+    setEditing(c);
+    setForm({ name: c.name, code: c.code, address: c.address, city: c.city, state: c.state, phone: c.phone, email: c.email, contactPerson: c.contactPerson || "", password: "", managerId: c.managerId || "", coordinatorId: c.coordinatorId || "" });
+    setModal(true);
+  };
 
   const save = async () => {
     setSaving(true);
     const method = editing ? "PUT" : "POST";
-    const body = editing ? { id: editing.id, name: form.name, code: form.code, address: form.address, city: form.city, state: form.state, phone: form.phone, email: form.email, contactPerson: form.contactPerson } : form;
+    const body = editing
+      ? { id: editing.id, name: form.name, code: form.code, address: form.address, city: form.city, state: form.state, phone: form.phone, email: form.email, contactPerson: form.contactPerson, managerId: form.managerId || null, coordinatorId: form.coordinatorId || null }
+      : { ...form, managerId: form.managerId || null, coordinatorId: form.coordinatorId || null };
     const r = await fetch("/api/admin/centers", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.ok) { setModal(false); load(); }
     setSaving(false);
@@ -37,6 +76,9 @@ export default function CentersPage() {
     load();
   };
 
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm(f => ({ ...f, [k]: e.target.value }));
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -44,7 +86,9 @@ export default function CentersPage() {
           <h1 className="text-xl font-bold text-gray-900">Computer Centre Management</h1>
           <p className="text-sm text-gray-500">{centers.length} centres registered</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-800"><Plus className="w-4 h-4" /> Create Centre</button>
+        <button onClick={openAdd} className="flex items-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-800">
+          <Plus className="w-4 h-4" /> Create Centre
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -64,6 +108,17 @@ export default function CentersPage() {
               <p>{c.address}, {c.city}, {c.state}</p>
               <p>{c.phone} · {c.email}</p>
               {c.contactPerson && <p>Contact: {c.contactPerson}</p>}
+            </div>
+            {/* Staff assignment */}
+            <div className="flex gap-2 mb-3">
+              <div className={`flex-1 flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs ${c.manager ? "bg-purple-50 text-purple-700" : "bg-red-50 text-red-600"}`}>
+                <User className="w-3 h-3 flex-shrink-0" />
+                <span className="truncate">{c.manager ? c.manager.name : "No Manager"}</span>
+              </div>
+              <div className={`flex-1 flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs ${c.coordinator ? "bg-pink-50 text-pink-700" : "bg-red-50 text-red-600"}`}>
+                <User className="w-3 h-3 flex-shrink-0" />
+                <span className="truncate">{c.coordinator ? c.coordinator.name : "No Coordinator"}</span>
+              </div>
             </div>
             <div className="flex gap-3 text-xs">
               <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-full">{c._count?.courses || 0} courses</span>
@@ -99,19 +154,32 @@ export default function CentersPage() {
                 ...(!editing ? [{ key: "password", label: "Login Password" }] : []),
               ] as { key: keyof typeof form; label: string }[]).map(({ key, label }) => (
                 <div key={key}>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">{label}</label>
-                  <input
-                    value={form[key]}
-                    type={key === "password" ? "password" : "text"}
-                    onChange={e => setForm({ ...form, [key]: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label className={LABEL}>{label}</label>
+                  <input value={form[key]} type={key === "password" ? "password" : "text"} onChange={set(key)} className={INPUT} />
                 </div>
               ))}
+              {/* Staff assignment */}
+              <div className="border-t border-gray-100 pt-3 space-y-3">
+                <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Staff Assignment</p>
+                <div>
+                  <label className={LABEL}>Assign Manager</label>
+                  <select value={form.managerId} onChange={set("managerId")} className={INPUT}>
+                    <option value="">No Manager</option>
+                    {managers.map(m => <option key={m.id} value={m.id}>{m.name} ({m.email})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={LABEL}>Assign Coordinator</label>
+                  <select value={form.coordinatorId} onChange={set("coordinatorId")} className={INPUT}>
+                    <option value="">No Coordinator</option>
+                    {coordinators.map(c => <option key={c.id} value={c.id}>{c.name} ({c.email})</option>)}
+                  </select>
+                </div>
+              </div>
             </div>
             <div className="flex gap-3 mt-5">
               <button onClick={() => setModal(false)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm">Cancel</button>
-              <button onClick={save} disabled={saving || !form.name} className="flex-1 py-2 bg-blue-900 text-white rounded-lg text-sm disabled:opacity-60">{saving ? "Saving..." : "Save"}</button>
+              <button onClick={save} disabled={saving || !form.name} className="flex-1 py-2 bg-blue-900 text-white rounded-lg text-sm disabled:opacity-60">{saving ? "Saving…" : "Save"}</button>
             </div>
           </div>
         </div>

@@ -35,7 +35,7 @@ export default function CenterAdmissions() {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-100">
-              {["App No", "Student", "Course", "Status", "Docs", "Fee", "Date"].map(h => (
+              {["App No", "Student", "Course", "Status", "Docs", "Fee", "Rejection Reason", "Date"].map(h => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">{h}</th>
               ))}
             </tr>
@@ -49,6 +49,7 @@ export default function CenterAdmissions() {
                 <td className="px-4 py-3"><StatusBadge status={a.status} /></td>
                 <td className="px-4 py-3"><StatusBadge status={a.docsStatus} /></td>
                 <td className="px-4 py-3 text-sm">{fmt(a.paidFee)}<span className="text-gray-400">/{fmt(a.totalFee)}</span></td>
+                <td className="px-4 py-3 text-xs">{a.rejectionReason ? <span className="text-red-600">{a.rejectionReason}</span> : <span className="text-gray-400">—</span>}</td>
                 <td className="px-4 py-3 text-xs text-gray-400">{new Date(a.createdAt).toLocaleDateString("en-IN")}</td>
               </tr>
             ))}

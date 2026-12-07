@@ -12,6 +12,8 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { admissions: true, courses: true, issues: true } },
+      manager: { select: { id: true, name: true, email: true } },
+      coordinator: { select: { id: true, name: true, email: true } },
     },
   });
   return NextResponse.json(centers);

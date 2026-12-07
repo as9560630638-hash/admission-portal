@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { User, Mail, Phone, Building2 } from "lucide-react";
 
+type CenterInfo = { id: string; name: string; code: string; city: string; state: string; status: string };
 type Profile = {
   name: string;
   email: string;
   role: string;
   center: { name: string; code: string; city: string; state: string; phone: string } | null;
+  centers: CenterInfo[];
 };
 
 export default function CoordinatorSettingsPage() {
@@ -28,6 +30,7 @@ export default function CoordinatorSettingsPage() {
           email: user.email,
           role: user.role,
           center: data?.center ?? null,
+          centers: data?.centers ?? [],
         });
       })
       .finally(() => setLoading(false));
@@ -75,30 +78,29 @@ export default function CoordinatorSettingsPage() {
         </div>
       </div>
 
-      {profile?.center ? (
+      {profile?.centers && profile.centers.length > 0 ? (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100">
-            <h2 className="font-semibold text-gray-900">Assigned Centre</h2>
+            <h2 className="font-semibold text-gray-900">Assigned Centres</h2>
+            <p className="text-xs text-gray-500 mt-0.5">{profile.centers.length} centre{profile.centers.length > 1 ? "s" : ""} assigned</p>
           </div>
-          <div className="p-5 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-purple-100 rounded-lg flex items-center justify-center">
-                <Building2 className="w-4 h-4 text-purple-600" />
+          <div className="divide-y divide-gray-50">
+            {profile.centers.map((c) => (
+              <div key={c.id} className="p-5 flex items-start gap-3">
+                <div className="w-9 h-9 bg-purple-100 rounded-lg flex items-center justify-center shrink-0">
+                  <Building2 className="w-4 h-4 text-purple-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-gray-900">{c.name}</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-1 text-xs text-gray-500">
+                    <span>Code: <span className="font-medium text-gray-700">{c.code}</span></span>
+                    <span>City: <span className="font-medium text-gray-700">{c.city}</span></span>
+                    <span>State: <span className="font-medium text-gray-700">{c.state}</span></span>
+                    <span className={`font-medium ${c.status === "ACTIVE" ? "text-green-600" : "text-amber-600"}`}>{c.status}</span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-xs text-gray-500">Centre Name</p>
-                <p className="font-medium text-gray-900">{profile.center.name}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div><span className="text-gray-500">Code:</span> <span className="font-medium">{profile.center.code}</span></div>
-              <div><span className="text-gray-500">City:</span> <span className="font-medium">{profile.center.city}</span></div>
-              <div><span className="text-gray-500">State:</span> <span className="font-medium">{profile.center.state}</span></div>
-              <div className="flex items-center gap-1">
-                <Phone className="w-3 h-3 text-gray-400" />
-                <span className="font-medium">{profile.center.phone}</span>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       ) : (

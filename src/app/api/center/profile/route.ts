@@ -7,7 +7,13 @@ export async function GET() {
   if (!session || session.role !== "CENTER" || !session.centerId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const center = await prisma.computerCenter.findUnique({ where: { id: session.centerId } });
+  const center = await prisma.computerCenter.findUnique({
+    where: { id: session.centerId },
+    include: {
+      manager: { select: { id: true, name: true, email: true } },
+      coordinator: { select: { id: true, name: true, email: true } },
+    },
+  });
   return NextResponse.json(center);
 }
 

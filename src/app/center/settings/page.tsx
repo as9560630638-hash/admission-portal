@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Settings, RefreshCw, KeyRound } from "lucide-react";
+import { Settings, RefreshCw, KeyRound, User } from "lucide-react";
+
+type Staff = { id: string; name: string; email: string } | null;
 
 export default function CenterSettings() {
   const [profile, setProfile] = useState({ name: "", address: "", city: "", state: "", phone: "", email: "", contactPerson: "" });
+  const [manager, setManager] = useState<Staff>(null);
+  const [coordinator, setCoordinator] = useState<Staff>(null);
   const [passwords, setPasswords] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [saving, setSaving] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
@@ -22,6 +26,8 @@ export default function CenterSettings() {
           email: d.email ?? "",
           contactPerson: d.contactPerson ?? "",
         });
+        setManager(d.manager ?? null);
+        setCoordinator(d.coordinator ?? null);
       }
     });
   }, []);
@@ -109,6 +115,43 @@ export default function CenterSettings() {
           {saving && <RefreshCw className="w-4 h-4 animate-spin" />}
           Save Profile
         </button>
+      </div>
+
+      {/* Assigned Staff */}
+      <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+        <h2 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
+          <User className="w-4 h-4 text-amber-700" /> Assigned Staff
+        </h2>
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 p-3 bg-purple-50 rounded-lg">
+            <div className="w-8 h-8 bg-purple-200 rounded-full flex items-center justify-center text-xs font-bold text-purple-700">M</div>
+            <div>
+              <p className="text-xs text-gray-500">Manager</p>
+              {manager ? (
+                <>
+                  <p className="font-medium text-gray-900 text-sm">{manager.name}</p>
+                  <p className="text-xs text-gray-400">{manager.email}</p>
+                </>
+              ) : (
+                <p className="text-sm text-red-500 font-medium">Not assigned</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-3 p-3 bg-pink-50 rounded-lg">
+            <div className="w-8 h-8 bg-pink-200 rounded-full flex items-center justify-center text-xs font-bold text-pink-700">C</div>
+            <div>
+              <p className="text-xs text-gray-500">Coordinator</p>
+              {coordinator ? (
+                <>
+                  <p className="font-medium text-gray-900 text-sm">{coordinator.name}</p>
+                  <p className="text-xs text-gray-400">{coordinator.email}</p>
+                </>
+              ) : (
+                <p className="text-sm text-red-500 font-medium">Not assigned</p>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Change Password */}

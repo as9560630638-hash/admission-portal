@@ -14,7 +14,21 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Admission Portal — Smart Admission. Better Management.",
-  description: "A Complete Admission & Management System for Universities, Colleges and Computer Centres",
+  description: "A complete admission and student management system for universities, colleges, and computer centres across India. Manage courses, fees, documents, and coordinators in one place.",
+  keywords: ["admission portal", "student management", "computer centre", "university admission", "India"],
+  openGraph: {
+    title: "Admission Portal — Smart Admission. Better Management.",
+    description: "A complete admission and student management system for universities, colleges, and computer centres across India.",
+    type: "website",
+    locale: "en_IN",
+    siteName: "Admission Portal",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Admission Portal — Smart Admission. Better Management.",
+    description: "Complete admission and student management system for universities, colleges, and computer centres.",
+  },
+  themeColor: "#581c87",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

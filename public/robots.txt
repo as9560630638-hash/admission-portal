@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /manager/
+Disallow: /accountant/
+Disallow: /center/
+Disallow: /coordinator/
+Disallow: /api/
+
+Allow: /

@@ -33,17 +33,19 @@ export default function CommissionsPage() {
   const paid = commissions.filter(c => c.status === "PAID").reduce((s, c) => s + c.amount, 0);
   const pending = commissions.filter(c => c.status === "PENDING").reduce((s, c) => s + c.amount, 0);
 
+  const stats = [
+    { label: "Total Earned", value: total, card: "bg-blue-50 border-blue-100", text: "text-blue-600", val: "text-blue-700" },
+    { label: "Paid Out", value: paid, card: "bg-green-50 border-green-100", text: "text-green-600", val: "text-green-700" },
+    { label: "Pending", value: pending, card: "bg-amber-50 border-amber-100", text: "text-amber-600", val: "text-amber-700" },
+  ];
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: "Total Earned", value: total, color: "blue" },
-          { label: "Paid Out", value: paid, color: "green" },
-          { label: "Pending", value: pending, color: "amber" },
-        ].map(({ label, value, color }) => (
-          <div key={label} className={`bg-${color}-50 border border-${color}-100 rounded-xl p-4`}>
-            <p className={`text-xs text-${color}-600 font-medium uppercase tracking-wide mb-1`}>{label}</p>
-            <p className={`text-xl font-bold text-${color}-700`}>{formatIndianCurrency(value)}</p>
+        {stats.map(({ label, value, card, text, val }) => (
+          <div key={label} className={`${card} border rounded-xl p-4`}>
+            <p className={`text-xs ${text} font-medium uppercase tracking-wide mb-1`}>{label}</p>
+            <p className={`text-xl font-bold ${val}`}>{formatIndianCurrency(value)}</p>
           </div>
         ))}
       </div>

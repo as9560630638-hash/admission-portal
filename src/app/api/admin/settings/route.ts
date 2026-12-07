@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getSession } from "@/lib/session";
+import { PIN_UNLOCK_COOKIE, verifyPinUnlockToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+
+async function requirePinUnlock(): Promise<boolean> {
+  const jar = await cookies();
+  const token = jar.get(PIN_UNLOCK_COOKIE)?.value;
+  return verifyPinUnlockToken(token);
+}
 
 export async function GET() {
   const session = await getSession();
@@ -16,11 +24,16 @@ export async function PUT(req: NextRequest) {
   if (!session || session.role !== "ADMIN") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!(await requirePinUnlock())) {
+    return NextResponse.json({ error: "PIN_REQUIRED" }, { status: 403 });
+  }
   const data = await req.json();
+  // Never allow overwriting the secondaryPinHash via this endpoint
+  const { secondaryPinHash: _removed, ...safeData } = data;
   const settings = await prisma.systemSetting.upsert({
     where: { id: "singleton" },
-    update: data,
-    create: { id: "singleton", ...data },
+    update: safeData,
+    create: { id: "singleton", ...safeData },
   });
   await prisma.activityLog.create({
     data: {

@@ -4,48 +4,53 @@ import { useEffect, useState } from "react";
 import { UserPlus, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+type Center = { id: string; name: string; code: string; city: string; state: string; status: string };
+type Course = { id: string; name: string; duration: string; baseFee: number };
+
+const INPUT = "w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500";
+const LABEL = "block text-xs font-medium text-gray-600 mb-1";
+
 export default function NewAdmissionPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [centers, setCenters] = useState<any[]>([]);
-  const [colleges, setColleges] = useState<any[]>([]);
-  const [universities, setUniversities] = useState<any[]>([]);
-  const [courses, setCourses] = useState<any[]>([]);
+  const [centers, setCenters] = useState<Center[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
-    studentName: "", phone: "", email: "", guardianName: "", guardianPhone: "", address: "", city: "", state: "",
-    institutionType: "center", centerId: "", collegeId: "", universityId: "",
-    courseId: "", totalFee: "", remarks: "",
+    firstName: "", lastName: "",
+    fatherName: "", motherName: "",
+    phone: "", alternatePhone: "",
+    email: "", alternateEmail: "",
+    aadharNo: "", apaarId: "", debId: "",
+    guardianName: "", guardianPhone: "",
+    address: "", city: "", state: "",
+    centerId: "", courseId: "", totalFee: "",
+    remarks: "",
   });
 
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setForm(f => ({ ...f, [k]: e.target.value }));
+
   useEffect(() => {
-    fetch("/api/admin/centers").then(r => r.json()).then(setCenters);
-    fetch("/api/admin/colleges").then(r => r.json()).then(setColleges);
-    fetch("/api/admin/universities").then(r => r.json()).then(setUniversities);
+    fetch("/api/manager/centers", { credentials: "include" })
+      .then(r => r.json())
+      .then(d => {
+        const list: Center[] = Array.isArray(d) ? d : [];
+        setCenters(list);
+        // Auto-select if only one center
+        if (list.length === 1) setForm(f => ({ ...f, centerId: list[0].id }));
+      });
   }, []);
 
-  const loadCourses = async (type: string, id: string) => {
-    if (!id) { setCourses([]); return; }
-    const param = type === "center" ? `centerId=${id}` : type === "college" ? `collegeId=${id}` : `universityId=${id}`;
-    const r = await fetch(`/api/manager/courses?${param}`);
-    if (r.ok) setCourses(await r.json());
-  };
-
-  const handleInstitutionChange = (type: string) => {
-    setForm(f => ({ ...f, institutionType: type, centerId: "", collegeId: "", universityId: "", courseId: "", totalFee: "" }));
-    setCourses([]);
-  };
-
-  const handleInstitutionId = (type: string, id: string) => {
-    const update: Partial<typeof form> = { courseId: "", totalFee: "" };
-    if (type === "center") update.centerId = id;
-    else if (type === "college") update.collegeId = id;
-    else update.universityId = id;
-    setForm(f => ({ ...f, ...update }));
-    loadCourses(type, id);
-  };
+  useEffect(() => {
+    if (!form.centerId) { setCourses([]); return; }
+    fetch(`/api/manager/courses?centerId=${form.centerId}`, { credentials: "include" })
+      .then(r => r.json())
+      .then(d => setCourses(Array.isArray(d) ? d : []));
+  }, [form.centerId]);
 
   const handleCourse = (courseId: string) => {
     const c = courses.find(c => c.id === courseId);
@@ -53,20 +58,36 @@ export default function NewAdmissionPage() {
   };
 
   const submit = async () => {
+    setError(null);
     setSaving(true);
     const payload = {
-      studentName: form.studentName, phone: form.phone, email: form.email || undefined,
-      guardianName: form.guardianName, guardianPhone: form.guardianPhone || undefined,
-      address: form.address, city: form.city, state: form.state,
-      centerId: form.centerId || undefined, collegeId: form.collegeId || undefined, universityId: form.universityId || undefined,
-      courseId: form.courseId, totalFee: parseFloat(form.totalFee), remarks: form.remarks || undefined,
+      firstName: form.firstName.trim(), lastName: form.lastName.trim(),
+      fatherName: form.fatherName.trim(), motherName: form.motherName.trim(),
+      phone: form.phone.trim(), alternatePhone: form.alternatePhone.trim() || undefined,
+      email: form.email.trim() || undefined, alternateEmail: form.alternateEmail.trim() || undefined,
+      aadharNo: form.aadharNo.trim() || undefined, apaarId: form.apaarId.trim() || undefined, debId: form.debId.trim() || undefined,
+      guardianName: form.guardianName.trim(), guardianPhone: form.guardianPhone.trim() || undefined,
+      address: form.address.trim(), city: form.city.trim(), state: form.state.trim(),
+      courseId: form.courseId,
+      totalFee: parseFloat(form.totalFee),
+      remarks: form.remarks.trim() || undefined,
     };
-    const r = await fetch("/api/manager/admissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const r = await fetch("/api/manager/admissions", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    });
     if (r.ok) {
       const d = await r.json();
       setSuccess(d.applicationNo);
+    } else {
+      const d = await r.json();
+      setError(d.error || "Submission failed");
     }
     setSaving(false);
+  };
+
+  const resetForm = () => {
+    setSuccess(null); setStep(1); setError(null);
+    setForm({ firstName: "", lastName: "", fatherName: "", motherName: "", phone: "", alternatePhone: "", email: "", alternateEmail: "", aadharNo: "", apaarId: "", debId: "", guardianName: "", guardianPhone: "", address: "", city: "", state: "", centerId: centers.length === 1 ? centers[0].id : "", courseId: "", totalFee: "", remarks: "" });
   };
 
   if (success) return (
@@ -77,122 +98,194 @@ export default function NewAdmissionPage() {
         <p className="text-gray-500 mt-1">Application No: <span className="font-mono font-bold text-teal-700">{success}</span></p>
       </div>
       <div className="flex gap-3">
-        <button onClick={() => { setSuccess(null); setStep(1); setForm({ studentName: "", phone: "", email: "", guardianName: "", guardianPhone: "", address: "", city: "", state: "", institutionType: "center", centerId: "", collegeId: "", universityId: "", courseId: "", totalFee: "", remarks: "" }); }} className="px-5 py-2 border border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50">New Admission</button>
+        <button onClick={resetForm} className="px-5 py-2 border border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50">New Admission</button>
         <button onClick={() => router.push("/manager/all-forms")} className="px-5 py-2 bg-teal-700 text-white rounded-lg text-sm font-medium hover:bg-teal-800">View All Forms</button>
       </div>
     </div>
   );
 
+  const step1Valid = form.firstName && form.lastName && form.phone && form.guardianName && form.address && form.city && form.state;
+  const step2Valid = form.centerId && form.courseId;
+
   return (
     <div className="max-w-2xl space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-gray-900">New Admission</h1>
+        <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2"><UserPlus className="w-5 h-5 text-teal-600" /> New Admission</h1>
         <p className="text-sm text-gray-500">Enter offline student admission details</p>
       </div>
 
-      <div className="flex gap-2 mb-2">
+      <div className="flex gap-2">
         {[1, 2, 3].map(s => (
           <div key={s} className={`flex-1 h-1.5 rounded-full ${step >= s ? "bg-teal-600" : "bg-gray-200"}`} />
         ))}
       </div>
 
+      {/* ── Step 1: Student Details ───────────────────────────────── */}
       {step === 1 && (
         <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 space-y-4">
           <h2 className="font-bold text-gray-900 text-sm uppercase tracking-wide text-teal-700">Step 1 — Student Details</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {([
-              { key: "studentName", label: "Student Full Name", required: true },
-              { key: "phone", label: "Mobile Number", required: true },
-              { key: "email", label: "Email (Optional)" },
-              { key: "guardianName", label: "Guardian Name", required: true },
-              { key: "guardianPhone", label: "Guardian Phone" },
-              { key: "address", label: "Address", required: true },
-              { key: "city", label: "City", required: true },
-              { key: "state", label: "State", required: true },
-            ] as { key: keyof typeof form; label: string; required?: boolean }[]).map(({ key, label, required }) => (
-              <div key={key} className={key === "address" ? "md:col-span-2" : ""}>
-                <label className="block text-xs font-medium text-gray-600 mb-1">{label}{required && <span className="text-red-500">*</span>}</label>
-                <input value={form[key]} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
-              </div>
-            ))}
+            <div>
+              <label className={LABEL}>First Name <span className="text-red-500">*</span></label>
+              <input value={form.firstName} onChange={set("firstName")} className={INPUT} placeholder="e.g. Rahul" />
+            </div>
+            <div>
+              <label className={LABEL}>Last Name <span className="text-red-500">*</span></label>
+              <input value={form.lastName} onChange={set("lastName")} className={INPUT} placeholder="e.g. Sharma" />
+            </div>
+            <div>
+              <label className={LABEL}>Father's Name <span className="text-red-500">*</span></label>
+              <input value={form.fatherName} onChange={set("fatherName")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>Mother's Name <span className="text-red-500">*</span></label>
+              <input value={form.motherName} onChange={set("motherName")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>Mobile Number <span className="text-red-500">*</span></label>
+              <input value={form.phone} onChange={set("phone")} className={INPUT} placeholder="10-digit mobile" />
+            </div>
+            <div>
+              <label className={LABEL}>Alternate Mobile</label>
+              <input value={form.alternatePhone} onChange={set("alternatePhone")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>Email</label>
+              <input value={form.email} onChange={set("email")} type="email" className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>Alternate Email</label>
+              <input value={form.alternateEmail} onChange={set("alternateEmail")} type="email" className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>Aadhar No. (12 digits)</label>
+              <input value={form.aadharNo} onChange={set("aadharNo")} className={INPUT} placeholder="XXXX XXXX XXXX" maxLength={14} />
+            </div>
+            <div>
+              <label className={LABEL}>APAAR ID</label>
+              <input value={form.apaarId} onChange={set("apaarId")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>DEB ID</label>
+              <input value={form.debId} onChange={set("debId")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>Guardian Name <span className="text-red-500">*</span></label>
+              <input value={form.guardianName} onChange={set("guardianName")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>Guardian Phone</label>
+              <input value={form.guardianPhone} onChange={set("guardianPhone")} className={INPUT} />
+            </div>
+            <div className="md:col-span-2">
+              <label className={LABEL}>Address <span className="text-red-500">*</span></label>
+              <input value={form.address} onChange={set("address")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>City <span className="text-red-500">*</span></label>
+              <input value={form.city} onChange={set("city")} className={INPUT} />
+            </div>
+            <div>
+              <label className={LABEL}>State <span className="text-red-500">*</span></label>
+              <input value={form.state} onChange={set("state")} className={INPUT} />
+            </div>
           </div>
-          <button onClick={() => setStep(2)} disabled={!form.studentName || !form.phone || !form.guardianName || !form.address || !form.city || !form.state} className="w-full bg-teal-700 text-white py-2.5 rounded-lg font-medium hover:bg-teal-800 disabled:opacity-60">
-            Next: Select Institution →
+          <button
+            onClick={() => setStep(2)}
+            disabled={!step1Valid}
+            className="w-full bg-teal-700 text-white py-2.5 rounded-lg font-medium hover:bg-teal-800 disabled:opacity-60"
+          >
+            Next: Course Selection →
           </button>
         </div>
       )}
 
+      {/* ── Step 2: Course Selection ──────────────────────────────── */}
       {step === 2 && (
         <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 space-y-4">
-          <h2 className="font-bold text-gray-900 text-sm uppercase tracking-wide text-teal-700">Step 2 — Institution & Course</h2>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Institution Type</label>
-            <div className="flex gap-2">
-              {["center", "college", "university"].map(t => (
-                <button key={t} onClick={() => handleInstitutionChange(t)} className={`flex-1 py-2 rounded-lg text-sm font-medium capitalize border transition-colors ${form.institutionType === t ? "bg-teal-700 text-white border-teal-700" : "border-gray-200 hover:bg-gray-50"}`}>
-                  {t === "center" ? "Computer Centre" : t === "college" ? "College" : "University"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Select {form.institutionType === "center" ? "Computer Centre" : form.institutionType === "college" ? "College" : "University"}</label>
-            <select value={form.institutionType === "center" ? form.centerId : form.institutionType === "college" ? form.collegeId : form.universityId} onChange={e => handleInstitutionId(form.institutionType, e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-              <option value="">Select...</option>
-              {form.institutionType === "center" && centers.filter(c => c.status === "ACTIVE").map(c => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
-              {form.institutionType === "college" && colleges.filter(c => c.isActive).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              {form.institutionType === "university" && universities.filter(u => u.isActive).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
-          </div>
-          {courses.length > 0 && (
+          <h2 className="font-bold text-gray-900 text-sm uppercase tracking-wide text-teal-700">Step 2 — Course Selection</h2>
+
+          {centers.length > 1 && (
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Select Course</label>
-              <select value={form.courseId} onChange={e => handleCourse(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-                <option value="">Select Course</option>
-                {courses.map(c => <option key={c.id} value={c.id}>{c.name} — {c.duration} — ₹{c.baseFee.toLocaleString("en-IN")}</option>)}
+              <label className={LABEL}>Computer Centre <span className="text-red-500">*</span></label>
+              <select value={form.centerId} onChange={e => setForm(f => ({ ...f, centerId: e.target.value, courseId: "", totalFee: "" }))} className={INPUT}>
+                <option value="">Select centre…</option>
+                {centers.filter(c => c.status === "ACTIVE").map(c => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.code}) — {c.city}</option>
+                ))}
               </select>
             </div>
           )}
+          {centers.length === 1 && (
+            <div className="bg-teal-50 rounded-lg px-4 py-3 text-sm text-teal-800 font-medium">
+              Centre: {centers[0].name} ({centers[0].code})
+            </div>
+          )}
+          {centers.length === 0 && (
+            <div className="bg-amber-50 rounded-lg px-4 py-3 text-sm text-amber-800">No centre assigned. Contact Admin.</div>
+          )}
+
+          {form.centerId && (
+            <div>
+              <label className={LABEL}>Select Course <span className="text-red-500">*</span></label>
+              <select value={form.courseId} onChange={e => handleCourse(e.target.value)} className={INPUT}>
+                <option value="">Select course…</option>
+                {courses.map(c => (
+                  <option key={c.id} value={c.id}>{c.name} — {c.duration} — ₹{c.baseFee.toLocaleString("en-IN")}</option>
+                ))}
+              </select>
+              {courses.length === 0 && form.centerId && <p className="text-xs text-gray-400 mt-1">No courses available for this centre.</p>}
+            </div>
+          )}
+
           {form.totalFee && (
             <div className="bg-teal-50 rounded-lg p-3">
               <p className="text-sm font-medium text-teal-800">Total Fee: <span className="font-bold">₹{parseFloat(form.totalFee).toLocaleString("en-IN")}</span></p>
             </div>
           )}
+
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Remarks (Optional)</label>
-            <textarea value={form.remarks} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} rows={2} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <label className={LABEL}>Remarks (Optional)</label>
+            <textarea value={form.remarks} onChange={set("remarks")} rows={2} className={INPUT} />
           </div>
+
           <div className="flex gap-3">
             <button onClick={() => setStep(1)} className="flex-1 py-2.5 border border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50">← Back</button>
-            <button onClick={() => setStep(3)} disabled={!form.courseId} className="flex-1 bg-teal-700 text-white py-2.5 rounded-lg font-medium hover:bg-teal-800 disabled:opacity-60">Next: Review →</button>
+            <button onClick={() => setStep(3)} disabled={!step2Valid} className="flex-1 bg-teal-700 text-white py-2.5 rounded-lg font-medium hover:bg-teal-800 disabled:opacity-60">
+              Next: Review →
+            </button>
           </div>
         </div>
       )}
 
+      {/* ── Step 3: Review & Submit ───────────────────────────────── */}
       {step === 3 && (
         <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 space-y-4">
           <h2 className="font-bold text-gray-900 text-sm uppercase tracking-wide text-teal-700">Step 3 — Review & Submit</h2>
           <div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm">
-            {[
-              ["Student Name", form.studentName],
-              ["Phone", form.phone],
+            {([
+              ["Name", `${form.firstName} ${form.lastName}`],
+              ["Father / Mother", `${form.fatherName} / ${form.motherName}`],
+              ["Phone", form.phone + (form.alternatePhone ? ` / ${form.alternatePhone}` : "")],
               ["Email", form.email || "—"],
-              ["Guardian", form.guardianName],
+              ["Aadhar / APAAR / DEB", [form.aadharNo, form.apaarId, form.debId].filter(Boolean).join(" · ") || "—"],
+              ["Guardian", form.guardianName + (form.guardianPhone ? ` · ${form.guardianPhone}` : "")],
               ["Address", `${form.address}, ${form.city}, ${form.state}`],
-              ["Institution", form.institutionType === "center" ? centers.find(c => c.id === form.centerId)?.name : form.institutionType === "college" ? colleges.find(c => c.id === form.collegeId)?.name : universities.find(u => u.id === form.universityId)?.name],
-              ["Course", courses.find(c => c.id === form.courseId)?.name],
+              ["Centre", centers.find(c => c.id === form.centerId)?.name ?? "—"],
+              ["Course", courses.find(c => c.id === form.courseId)?.name ?? "—"],
               ["Total Fee", form.totalFee ? `₹${parseFloat(form.totalFee).toLocaleString("en-IN")}` : "—"],
-            ].map(([k, v]) => (
-              <div key={k as string} className="flex justify-between gap-4">
-                <span className="text-gray-500 w-32 flex-shrink-0">{k}</span>
+            ] as [string, string][]).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4">
+                <span className="text-gray-500 w-36 flex-shrink-0">{k}</span>
                 <span className="font-medium text-gray-900 text-right">{v}</span>
               </div>
             ))}
           </div>
+          {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
           <div className="flex gap-3">
             <button onClick={() => setStep(2)} className="flex-1 py-2.5 border border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50">← Back</button>
             <button onClick={submit} disabled={saving} className="flex-1 bg-teal-700 text-white py-2.5 rounded-lg font-medium hover:bg-teal-800 disabled:opacity-60">
-              {saving ? "Submitting..." : "Submit Admission"}
+              {saving ? "Submitting…" : "Submit Admission"}
             </button>
           </div>
         </div>

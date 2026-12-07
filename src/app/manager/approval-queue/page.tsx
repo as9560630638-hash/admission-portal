@@ -10,7 +10,7 @@ export default function ApprovalQueuePage() {
   const [admissions, setAdmissions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<{ id: string; name: string; action: "APPROVED" | "REJECTED" } | null>(null);
-  const [remarks, setRemarks] = useState("");
+  const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
@@ -24,9 +24,13 @@ export default function ApprovalQueuePage() {
 
   const act = async () => {
     if (!modal) return;
+    if (modal.action === "REJECTED" && !reason.trim()) return;
     setSaving(true);
-    await fetch("/api/manager/admissions", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: modal.id, status: modal.action, remarks }) });
-    setModal(null); setRemarks(""); load();
+    const payload = modal.action === "REJECTED"
+      ? { id: modal.id, status: modal.action, rejectionReason: reason.trim() }
+      : { id: modal.id, status: modal.action, remarks: reason.trim() };
+    await fetch("/api/manager/admissions", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    setModal(null); setReason(""); load();
     setSaving(false);
   };
 
@@ -65,13 +69,13 @@ export default function ApprovalQueuePage() {
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
                       <button
-                        onClick={() => { setModal({ id: a.id, name: a.studentName, action: "APPROVED" }); setRemarks(""); }}
+                        onClick={() => { setModal({ id: a.id, name: a.studentName, action: "APPROVED" }); setReason(""); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium hover:bg-green-100"
                       >
                         <CheckCircle className="w-3.5 h-3.5" /> Approve
                       </button>
                       <button
-                        onClick={() => { setModal({ id: a.id, name: a.studentName, action: "REJECTED" }); setRemarks(""); }}
+                        onClick={() => { setModal({ id: a.id, name: a.studentName, action: "REJECTED" }); setReason(""); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-700 rounded-lg text-xs font-medium hover:bg-red-100"
                       >
                         <XCircle className="w-3.5 h-3.5" /> Reject
@@ -93,12 +97,16 @@ export default function ApprovalQueuePage() {
             </h3>
             <p className="text-sm text-gray-500 mb-4">Student: <strong>{modal.name}</strong></p>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Remarks (optional)</label>
-              <textarea value={remarks} onChange={e => setRemarks(e.target.value)} rows={3} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" placeholder="Add a note..." />
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                {modal.action === "REJECTED" ? "Rejection Reason" : "Remarks (optional)"}
+                {modal.action === "REJECTED" && <span className="text-red-500 ml-0.5">*</span>}
+              </label>
+              <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" placeholder={modal.action === "REJECTED" ? "Required — explain why this admission is rejected" : "Add a note..."} />
+              {modal.action === "REJECTED" && !reason.trim() && <p className="text-xs text-red-500 mt-1">A rejection reason is required.</p>}
             </div>
             <div className="flex gap-3 mt-4">
               <button onClick={() => setModal(null)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm">Cancel</button>
-              <button onClick={act} disabled={saving} className={`flex-1 py-2 text-white rounded-lg text-sm font-medium disabled:opacity-60 ${modal.action === "APPROVED" ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}`}>
+              <button onClick={act} disabled={saving || (modal.action === "REJECTED" && !reason.trim())} className={`flex-1 py-2 text-white rounded-lg text-sm font-medium disabled:opacity-60 ${modal.action === "APPROVED" ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}`}>
                 {saving ? "..." : modal.action === "APPROVED" ? "Approve" : "Reject"}
               </button>
             </div>

@@ -12,7 +12,7 @@ export async function GET() {
     include: { subcategories: true },
     orderBy: { name: "asc" },
   });
-  return NextResponse.json({ categories });
+  return NextResponse.json(categories);
 }
 
 export async function POST(req: NextRequest) {
@@ -22,20 +22,23 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
-  const { name, description, parentId } = body;
+  const { name, description, parentId, categoryId, subcategory } = body;
 
   if (!name) return NextResponse.json({ error: "name is required" }, { status: 400 });
 
-  if (parentId) {
-    // Creating a subcategory
+  // Support both parentId (legacy) and categoryId (new) for subcategory creation
+  const parentCategoryId = parentId || categoryId;
+
+  if (subcategory || parentCategoryId) {
+    if (!parentCategoryId) return NextResponse.json({ error: "categoryId is required for subcategory" }, { status: 400 });
     const sub = await prisma.courseSubcategory.create({
-      data: { name, description: description || null, categoryId: parentId },
+      data: { name, description: description || null, categoryId: parentCategoryId },
     });
-    return NextResponse.json({ subcategory: sub }, { status: 201 });
+    return NextResponse.json(sub, { status: 201 });
   }
 
   const category = await prisma.courseCategory.create({
     data: { name, description: description || null },
   });
-  return NextResponse.json({ category }, { status: 201 });
+  return NextResponse.json(category, { status: 201 });
 }

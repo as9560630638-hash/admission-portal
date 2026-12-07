@@ -20,7 +20,7 @@ export async function GET() {
     include: { category: true, subcategory: true, course: true, timeline: true },
     orderBy: { createdAt: "desc" },
   });
-  return NextResponse.json({ discounts });
+  return NextResponse.json(discounts);
 }
 
 export async function POST(req: NextRequest) {

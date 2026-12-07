@@ -12,15 +12,19 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get("status");
   const search = searchParams.get("search");
 
-  // Per-center scoping: derive centerId from session, never trust client
-  const managerUser = await prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } });
-  const managerCenter = await prisma.computerCenter.findFirst({ where: { managerId: session.id } });
-  const allowedCenterId = managerCenter?.id ?? managerUser?.centerId ?? null;
+  // Per-center scoping: collect ALL centers this manager owns
+  const [managerCenters, managerUser] = await Promise.all([
+    prisma.computerCenter.findMany({ where: { managerId: session.id }, select: { id: true } }),
+    prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } }),
+  ]);
+  const allowedCenterIds = [...new Set([
+    ...managerCenters.map(c => c.id),
+    ...(managerUser?.centerId ? [managerUser.centerId] : []),
+  ])];
 
   const admissions = await prisma.studentAdmission.findMany({
     where: {
-      // If manager is scoped to a center, only show that center's admissions
-      ...(allowedCenterId ? { centerId: allowedCenterId } : {}),
+      ...(allowedCenterIds.length > 0 ? { centerId: { in: allowedCenterIds } } : {}),
       ...(status && status !== "ALL" ? { status } : {}),
       ...(search
         ? {
@@ -72,10 +76,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Aadhar number must be 12 digits" }, { status: 400 });
   }
 
-  // Per-center scoping: use manager's assigned center, not client-supplied centerId
-  const managerCenter = await prisma.computerCenter.findFirst({ where: { managerId: session.id } });
-  const managerUser = await prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } });
-  const resolvedCenterId = managerCenter?.id ?? managerUser?.centerId ?? body.centerId ?? null;
+  // Per-center scoping: use first assigned center (or user.centerId), never trust client
+  const [firstCenter, admUser] = await Promise.all([
+    prisma.computerCenter.findFirst({ where: { managerId: session.id }, orderBy: { createdAt: "asc" } }),
+    prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } }),
+  ]);
+  const resolvedCenterId = firstCenter?.id ?? admUser?.centerId ?? null;
 
   const count = await prisma.studentAdmission.count();
   const applicationNo = `AP${new Date().getFullYear()}${String(count + 1).padStart(4, "0")}`;
@@ -149,15 +155,20 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  // Scope guard: manager can only update admissions for their center
+  // Scope guard: manager can only update admissions for any of their centers
   const admission = await prisma.studentAdmission.findUnique({ where: { id }, select: { centerId: true, applicationNo: true } });
   if (!admission) return NextResponse.json({ error: "Admission not found" }, { status: 404 });
 
-  const managerCenter = await prisma.computerCenter.findFirst({ where: { managerId: session.id } });
-  const managerUser = await prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } });
-  const allowedCenterId = managerCenter?.id ?? managerUser?.centerId ?? null;
+  const [putCenters, putUser] = await Promise.all([
+    prisma.computerCenter.findMany({ where: { managerId: session.id }, select: { id: true } }),
+    prisma.user.findUnique({ where: { id: session.id }, select: { centerId: true } }),
+  ]);
+  const putAllowedIds = [...new Set([
+    ...putCenters.map(c => c.id),
+    ...(putUser?.centerId ? [putUser.centerId] : []),
+  ])];
 
-  if (allowedCenterId && admission.centerId !== allowedCenterId) {
+  if (putAllowedIds.length > 0 && !putAllowedIds.includes(admission.centerId!)) {
     return NextResponse.json({ error: "Access denied to this admission" }, { status: 403 });
   }
 

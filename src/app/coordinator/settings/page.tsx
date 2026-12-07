@@ -17,7 +17,9 @@ export default function CoordinatorSettingsPage() {
   useEffect(() => {
     fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
       .then((r) => r.json())
-      .then(async (user) => {
+      .then(async (resp) => {
+        // /api/auth/me returns { authenticated, user: { id, name, email, role }, redirectTo }
+        const user = resp?.user;
         if (!user?.id) return;
         const cr = await fetch("/api/coordinator/dashboard", { credentials: "include", cache: "no-store" });
         const data = await cr.json();

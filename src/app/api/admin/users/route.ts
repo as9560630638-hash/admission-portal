@@ -10,10 +10,13 @@ export async function GET() {
   }
 
   const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true, role: true, centerId: true, createdAt: true },
+    select: {
+      id: true, name: true, email: true, role: true, centerId: true, createdAt: true,
+      center: { select: { name: true, code: true } },
+    },
     orderBy: { createdAt: "desc" },
   });
-  return NextResponse.json({ users });
+  return NextResponse.json(users);
 }
 
 export async function POST(req: NextRequest) {

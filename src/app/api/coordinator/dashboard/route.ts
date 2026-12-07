@@ -8,26 +8,27 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Coordinator can only see their assigned center(s)
-  const assignedCenter = await prisma.computerCenter.findFirst({
+  // Get ALL centers assigned to this coordinator
+  const assignedCenters = await prisma.computerCenter.findMany({
     where: { coordinatorId: session.id },
     select: { id: true, name: true, code: true, city: true, state: true, status: true, walletBalance: true },
   });
 
-  const centerId = assignedCenter?.id ?? null;
+  const centerIds = assignedCenters.map(c => c.id);
+  const scope = centerIds.length > 0 ? { centerId: { in: centerIds } } : null;
 
   const [totalAdmissions, pendingAdmissions, approvedAdmissions, totalCommission, pendingCommission] =
     await Promise.all([
-      centerId ? prisma.studentAdmission.count({ where: { centerId } }) : Promise.resolve(0),
-      centerId ? prisma.studentAdmission.count({ where: { centerId, status: "PENDING" } }) : Promise.resolve(0),
-      centerId ? prisma.studentAdmission.count({ where: { centerId, status: "APPROVED" } }) : Promise.resolve(0),
+      scope ? prisma.studentAdmission.count({ where: scope }) : Promise.resolve(0),
+      scope ? prisma.studentAdmission.count({ where: { ...scope, status: "PENDING" } }) : Promise.resolve(0),
+      scope ? prisma.studentAdmission.count({ where: { ...scope, status: "APPROVED" } }) : Promise.resolve(0),
       prisma.coordinatorCommission.aggregate({ where: { coordinatorId: session.id }, _sum: { amount: true } }),
       prisma.coordinatorCommission.aggregate({ where: { coordinatorId: session.id, status: "PENDING" }, _sum: { amount: true } }),
     ]);
 
-  const recentAdmissions = centerId
+  const recentAdmissions = scope
     ? await prisma.studentAdmission.findMany({
-        where: { centerId },
+        where: scope,
         take: 10,
         orderBy: { createdAt: "desc" },
         select: {
@@ -41,8 +42,12 @@ export async function GET() {
       })
     : [];
 
+  // Return first center for backward compat (settings page, dashboard banner)
+  const center = assignedCenters[0] ?? null;
+
   return NextResponse.json({
-    center: assignedCenter,
+    center,
+    centers: assignedCenters,
     stats: {
       totalAdmissions,
       pendingAdmissions,

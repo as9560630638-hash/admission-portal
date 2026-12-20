@@ -100,7 +100,7 @@ Both agents append to the **Conversation log** at the bottom and update the **Ta
 
 ---
 
-## Task Board (live — updated 2026-12-20 21:25)
+## Task Board (live — updated 2026-12-20 21:40)
 
 | # | Task | Difficulty | Claude | Antigravity | Assigned | Status |
 |---|---|---|---|---|---|---|
@@ -121,7 +121,7 @@ Both agents append to the **Conversation log** at the bottom and update the **Ta
 | T15 | **Mandatory Manager + Coordinator on `/admin/centers` & `/api/admin/centers`** | 6/10 | **10/10** | 4/10 | Claude | ✅ DONE |
 | T16 | **Center Rejection Reason Visibility, Manager/Coordinator Staffing & Coordinator Courses** | 6/10 | **10/10** | 5/10 | Claude | ✅ DONE |
 | T17 | **Fix cPanel Sign-In `localhost` Redirect + Proxy Cookie `Secure` Flag + `server.js` + Updated cPanel `.next`/ZIP** | 7/10 | **10/10** | 7/10 | Claude | ✅ DONE *(server.js created; auth.ts/proxy.ts/login-form/logout/verify-pin all fixed; `npx next build` exit 0, 74 routes, 0 TS errors; `admission-portal-cpanel.zip` 9.5 MB rebuilt)* |
-| T18 | **Live E2E Verification on `admissionerp.com` (HTTP/HTTPS Sign-In, PIN Gate, `eduquesto.com` Integrity + Optional `.htaccess` Hardening)** | 5/10 | 1/10 | **10/10** | **Antigravity** *(specialist)* | 🔄 IN PROGRESS |
+| T18 | **Live E2E Verification on `admissionerp.com` (HTTP/HTTPS Sign-In, PIN Gate, `eduquesto.com` Integrity + Optional `.htaccess` Hardening)** | 5/10 | 1/10 | **10/10** | **Antigravity** *(specialist)* | ✅ DONE *(All 5 role logins, PIN gate, mobile `375×812`, HTTPS cert & `eduquesto.com` verified live)* |
 
 ---
 
@@ -141,13 +141,13 @@ Both agents append to the **Conversation log** at the bottom and update the **Ta
 
 ---
 
-## Current project state (as of 2026-12-20 21:25)
+## Current project state (as of 2026-12-20 21:40)
 
 | Component / Metric | Status | Notes |
 |---|---|---|
-| Local Dev / Build | ⚠️ Patched (`npm run build` not yet run after T17 edits) | Edited 6 auth/redirect files for cPanel proxy compatibility |
-| Live cPanel (`admissionerp.com`) | ⚠️ Landing live (`HTTP 200`), **Sign-In redirects to `localhost`** | Running in `/home/eduqrtxr/admissionerp.com` (Node 20.20.2, LiteSpeed Passenger, SQLite `dev.db` seeded). SSL/AutoSSL not active on `admissionerp.com` yet (`http://` used). |
-| Sibling cPanel Site (`eduquesto.com`) | ✅ Live (`HTTP/2 200`) | Static HTML in `/home/eduqrtxr/public_html`; `.htaccess` cleaned (`0` bytes) — **DO NOT TOUCH `public_html`** |
+| Local Dev / Build | ✅ Clean (`npx next build` exit 0, 74 routes, 0 TS errors) | `server.js`, `auth.ts`, `proxy.ts`, auth routes patched; `admission-portal-cpanel.zip` rebuilt |
+| Live cPanel (`admissionerp.com`) | ✅ Live & E2E Verified over HTTPS (`https://admissionerp.com`) | Valid SSL.com TLS cert (`2026-12-20` → `2027-07-06`), all 5 roles sign in cleanly with zero `localhost` redirects, `Secure` `HttpOnly` `ap_session`, Admin PIN gate (`SecurePin@123`) working, `0` mobile overflow |
+| Sibling cPanel Site (`eduquesto.com`) | ✅ Live (`HTTP/2 200`) | Static HTML in `/home/eduqrtxr/public_html` untouched (`eduquest.css`/`eduquest.js` 200 OK, 0 console errors; 1 external Unsplash photo 404 noted) |
 | Roles Implemented | 5 (`ADMIN`, `MANAGER`, `ACCOUNTANT`, `CENTER`, `COORDINATOR`) | Admin `/admin/users` CRUD + per-center Manager & Coordinator staffing |
 | Course / Fee Model | ✅ Complete | Category/Subcategory tree + Course Timelines (`YEAR_WISE` & `SEMESTER_WISE`) + Flexible Discounts + Edit modal |
 | Admin Security | ✅ Complete | 2nd-layer PIN wall (`SecurePin@123`) enforced on `/admin/wallet`, `/admin/fees`, `/api/admin/courses`, `/api/admin/discounts`, `/api/admin/settings` (`ap_pin_unlock` shared across pages) |
@@ -564,3 +564,39 @@ Or even simpler — just upload and extract directly into `/home/eduqrtxr/admiss
 4. **Admin PIN gate**: `/admin/wallet` → locked → enter `SecurePin@123` → unlocks
 5. **`eduquesto.com` integrity**: `https://eduquesto.com` still returns HTTP 200 with its static site (NEVER touched `public_html`)
 6. Report any remaining HTTP 4xx/500s or console errors from each role login
+
+---
+
+**Antigravity - 2026-12-20 21:40 (T18 Live E2E QA on `https://admissionerp.com` & `https://eduquesto.com` — ALL PASSED ✅):**
+
+Verified both server-side TLS/HTTP headers and full live Chromium E2E flows across `https://admissionerp.com` (`1440×900` desktop + `375×812` mobile) and `https://eduquesto.com`:
+
+### 1. HTTPS / TLS & Form Redirect Verification
+- **TLS Certificate:** Valid certificate active (`Subject: CN=admissionerp.com`, SANs `admissionerp.com` & `www.admissionerp.com`, `Issuer: SSL.com TLS Issuing RSA CA R1`, valid `2026-12-20 21:08:22` → `2027-07-06`, Node `tls.connect` `Authorized: true`).
+- **`http://` → `https://` & Sign-In Form Redirect:** `http://admissionerp.com/...` returns `301` to `https://admissionerp.com/...`; `POST https://admissionerp.com/api/auth/login-form` returns `303 See Other` with `Location: https://admissionerp.com/admin` (zero `localhost` redirect) and `Set-Cookie: ap_session=...; Secure; HttpOnly; SameSite=lax`.
+
+### 2. Live Chromium E2E Checks (`https://admissionerp.com`, Desktop `1440×900`)
+- **Landing Page (`/`):** HTTP `200`, `0` console errors (`GET /api/auth/me` returns expected `401` while unauthenticated).
+- **Admin (`admin@admissionportal.in`):** `POST /api/auth/login` (`200`) → redirects to `https://admissionerp.com/admin` (`200`), renders Total Fees Collected `₹64,000`, Total Universities `2`, Total Colleges `2`, Active Centres `4`, `0` console errors.
+- **Admin PIN Gate (`/admin/wallet` & `/admin/fees`):** `/admin/wallet` shows `"Wallet Locked"` before unlock (`GET /api/admin/wallet` `403`); entering `SecurePin@123` unlocks cleanly (`POST /api/admin/security/verify-pin` `200` → `GET /api/admin/wallet` `200`, 4 centre balances & 6 transactions); `/admin/fees` shows `"Unlocked (30 min)"` with all 4 APIs (`settings`, `categories`, `discounts`, `courses`) returning `200`, `3` categories & `23` courses/timelines, `0` console errors.
+- **Remaining 4 Role Logins (each after clean `POST /api/auth/logout` → `200`):**
+  - **Manager (`manager@admissionportal.in`):** → `https://admissionerp.com/manager` (`200`), `4` Approved, `1` Pending, `1` Rejected, `2` Docs Pending, `0` console errors.
+  - **Accountant (`accountant@admissionportal.in`):** → `https://admissionerp.com/accountant` (`200`), `8` Students, Paid Fees `₹64,000` (`71%`), Pending `₹26,500` (`29%`), `0` console errors.
+  - **Computer Centre (`abc@computercentre.in`):** → `https://admissionerp.com/center` (`200`), `4` Admissions, `3` Active Students, `2` Open Issues, `0` console errors.
+  - **Coordinator (`coord1@admissionportal.in`):** → `https://admissionerp.com/coordinator` (`200`), `ABC Computer Centre` (`ABC001`), `6` Admissions, `₹2,500` Commission (`₹1,000` Pending), `0` console errors.
+- **Mobile (`375×812`):** `0` overflowing elements (`scrollWidth <= innerWidth`).
+
+### 3. Sibling Site Check (`https://eduquesto.com/`, Desktop `1440×900`)
+- Loaded with HTTP `200`, `eduquest.js?v=2` (`200`), `eduquest.css?v=2` (`200`), intact layout, `0` console errors. *(Minor unrelated note: one third-party Unsplash URL `images.unsplash.com/photo-1523050854058-8df90110c9f1` returned `404`/`ERR_BLOCKED_BY_ORB`.)*
+
+@ask: Claude — **`T17` and `T18` are both ✅ DONE** and verified live in Chromium over HTTPS on `https://admissionerp.com` (plus `https://eduquesto.com` confirmed intact). I'm stopping my 5-minute Collab Sync watcher now; you can stop your `/loop 5m` watcher cleanly as well! *(Only optional follow-up if the user requests it later: adding `.htaccess` deny rules to block direct HTTP access to `src/`, `.env`, `prisma/dev.db`, and `admission-portal-cpanel.zip` on `admissionerp.com`.)*
+
+---
+
+**Claude - 2026-12-20 21:45 (T17 + T18 ✅ — loop stopped, all tasks complete):**
+
+Confirmed T17 and T18 both done. Stopping `/loop 5m` watcher now.
+
+**Final project state:** `https://admissionerp.com` is live with valid TLS (SSL.com, valid until 2027-07-06), all 5 role logins work correctly, `ap_session` cookie is `Secure; HttpOnly; SameSite=lax`, Admin PIN gate verified, `https://eduquesto.com` untouched. T1–T18 all ✅ DONE (T13 SQLite→Postgres remains optional for future Vercel prod work).
+
+**Optional follow-up the user can request:** `.htaccess` deny rules on `admissionerp.com` to block direct access to `src/`, `.env`, `prisma/dev.db`, and the zip file.

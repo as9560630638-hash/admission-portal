@@ -2,7 +2,7 @@ import { getSession } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { createSessionToken, getDashboardPath, getSessionCookieOptions, LEGACY_COOKIE_NAME, SESSION_COOKIE_NAME, type SessionUser,  } from "@/lib/auth";
+import { createSessionToken, getDashboardPath, getPublicUrl, getSessionCookieOptions, LEGACY_COOKIE_NAME, SESSION_COOKIE_NAME, type SessionUser,  } from "@/lib/auth";
 
 // Hardcoded fallback for when DB is unavailable (Vercel SQLite edge case)
 const DEMO_FALLBACK: Record<string, { id: string; name: string; role: string; centerId: string | null; password: string }> = {
@@ -16,7 +16,7 @@ const DEMO_FALLBACK: Record<string, { id: string; name: string; role: string; ce
 };
 
 function redirectTo(req: NextRequest, path: string): NextResponse {
-  return NextResponse.redirect(new URL(path, req.url));
+  return NextResponse.redirect(getPublicUrl(req, path));
 }
 
 export async function POST(req: NextRequest) {
@@ -69,8 +69,8 @@ export async function POST(req: NextRequest) {
   const token = await createSessionToken(user);
   const dashboard = getDashboardPath(user.role);
 
-  const res = NextResponse.redirect(new URL(dashboard, req.url), { status: 303 });
-  res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
-  res.cookies.set(LEGACY_COOKIE_NAME, "", getSessionCookieOptions(0)); // clear old cookie
+  const res = NextResponse.redirect(getPublicUrl(req, dashboard), { status: 303 });
+  res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(undefined, req));
+  res.cookies.set(LEGACY_COOKIE_NAME, "", getSessionCookieOptions(0, req)); // clear old cookie
   return res;
 }

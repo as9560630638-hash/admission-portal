@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
     user: authenticatedUser,
   });
 
-  res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
-  res.cookies.set(LEGACY_COOKIE_NAME, "", getSessionCookieOptions(0));
+  res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(undefined, req));
+  res.cookies.set(LEGACY_COOKIE_NAME, "", getSessionCookieOptions(0, req));
   return res;
 }

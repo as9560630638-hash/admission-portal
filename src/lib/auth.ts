@@ -32,12 +32,42 @@ export function getDashboardPath(role?: string | null): string {
   return ROLE_DASHBOARD[role.toUpperCase()] || "/";
 }
 
-export function getSessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
+export function isRequestHttps(req?: Request): boolean {
+  if (!req) return process.env.NODE_ENV === "production";
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (forwardedProto) return forwardedProto === "https";
+  return req.url.startsWith("https://");
+}
+
+export function getPublicUrl(req: Request, path: string): URL {
+  const proto =
+    req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    (req.url.startsWith("https://") ? "https" : "http");
+  const rawHost =
+    req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    req.headers.get("host")?.trim();
+
+  const isLocalHostHeader =
+    !rawHost || /^localhost(?::\d+)?$/i.test(rawHost) || /^127\.0\.0\.1(?::\d+)?$/.test(rawHost);
+
+  if (rawHost && !isLocalHostHeader) {
+    return new URL(path, `${proto}://${rawHost}`);
+  }
+
+  const envOrigin = (process.env.NEXTAUTH_URL || process.env.AUTH_URL || "").trim();
+  if (envOrigin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(envOrigin)) {
+    return new URL(path, envOrigin);
+  }
+
+  return new URL(path, req.url);
+}
+
+export function getSessionCookieOptions(maxAge = SESSION_TTL_SECONDS, req?: Request) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: isRequestHttps(req),
     maxAge,
   };
 }
@@ -184,12 +214,12 @@ export async function verifyPinUnlockToken(token?: string | null): Promise<boole
   }
 }
 
-export function getPinCookieOptions(maxAge = PIN_UNLOCK_TTL) {
+export function getPinCookieOptions(maxAge = PIN_UNLOCK_TTL, req?: Request) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: isRequestHttps(req),
     maxAge,
   };
 }

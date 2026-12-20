@@ -34,6 +34,6 @@ export async function POST(req: NextRequest) {
 
   const token = await createPinUnlockToken(session.id);
   const res = NextResponse.json({ success: true, unlockedFor: 1800 });
-  res.cookies.set(PIN_UNLOCK_COOKIE, token, getPinCookieOptions());
+  res.cookies.set(PIN_UNLOCK_COOKIE, token, getPinCookieOptions(undefined, req));
   return res;
 }

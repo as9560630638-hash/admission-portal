@@ -94,8 +94,63 @@ export async function PUT(req: NextRequest) {
   if (!(await requirePinUnlock())) {
     return NextResponse.json({ error: "PIN_REQUIRED" }, { status: 403 });
   }
-  const { id, ...data } = await req.json();
+  const { id, timelines, ...data } = await req.json();
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
-  const course = await prisma.course.update({ where: { id }, data });
-  return NextResponse.json(course);
+
+  // Atomic: update course fields + replace all timelines in one transaction
+  const result = await prisma.$transaction(async (tx) => {
+    const course = await tx.course.update({
+      where: { id },
+      data: {
+        name: data.name,
+        category: data.category,
+        categoryId: data.categoryId ?? null,
+        subcategoryId: data.subcategoryId ?? null,
+        duration: data.duration,
+        baseFee: data.baseFee != null ? parseFloat(String(data.baseFee)) : undefined,
+        centerId: data.centerId ?? null,
+        isActive: data.isActive,
+      },
+    });
+
+    if (Array.isArray(timelines)) {
+      // Delete existing timelines, re-create from request
+      await tx.courseTimeline.deleteMany({ where: { courseId: id } });
+      if (timelines.length > 0) {
+        await tx.courseTimeline.createMany({
+          data: timelines.map((t: { label: string; durationMonths: number; billingMode: string; totalFee: number; semesterFee?: number; yearFee?: number; isActive?: boolean }) => ({
+            courseId: id,
+            label: t.label,
+            durationMonths: parseInt(String(t.durationMonths)) || 12,
+            billingMode: t.billingMode || "YEAR_WISE",
+            totalFee: parseFloat(String(t.totalFee)) || 0,
+            semesterFee: t.semesterFee != null ? parseFloat(String(t.semesterFee)) : null,
+            yearFee: t.yearFee != null ? parseFloat(String(t.yearFee)) : null,
+            isActive: t.isActive ?? true,
+          })),
+        });
+      }
+    }
+
+    return tx.course.findUnique({
+      where: { id },
+      include: {
+        courseCategory: { select: { name: true } },
+        courseSubcategory: { select: { name: true } },
+        timelines: { orderBy: { durationMonths: "asc" } },
+      },
+    });
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      actorId: session.id,
+      role: session.role,
+      action: "COURSE_UPDATED",
+      entityType: "Course",
+      details: `${data.name ?? id} updated`,
+    },
+  });
+
+  return NextResponse.json(result);
 }

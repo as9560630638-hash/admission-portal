@@ -13,6 +13,8 @@ export async function GET() {
     select: {
       id: true, name: true, email: true, role: true, centerId: true, createdAt: true,
       center: { select: { name: true, code: true } },
+      managedCenters: { select: { id: true, name: true, code: true } },
+      coordCenters: { select: { id: true, name: true, code: true } },
     },
     orderBy: { createdAt: "desc" },
   });

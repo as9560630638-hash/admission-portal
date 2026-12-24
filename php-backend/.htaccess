@@ -1,0 +1,17 @@
+Options -Indexes
+
+# Route all non-file, non-directory, non-api requests to index.html (React SPA)
+RewriteEngine On
+RewriteBase /
+
+# Skip real files and directories
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Skip /api/ — PHP handles those directly
+RewriteCond %{REQUEST_URI} ^/api/
+RewriteRule ^ - [L]
+
+# Everything else → SPA entry point
+RewriteRule ^ index.html [L]
